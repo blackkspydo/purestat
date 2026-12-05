@@ -135,3 +135,189 @@ public class PortalHeader: NSStackView {
         NotificationCenter.default.post(name: .toggleSettings, object: nil, userInfo: ["module": self.name])
     }
 }
+
+// MARK: - bento tiles
+
+/// A thin horizontal bar filled to a share of its width.
+public final class BentoBar: NSView {
+    public var fraction: Double = 0 { didSet { self.needsDisplay = true } }
+    public var color: NSColor = .controlAccentColor { didSet { self.needsDisplay = true } }
+    
+    public override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 4) }
+    
+    public override func draw(_ dirtyRect: NSRect) {
+        let track = NSRect(x: 0, y: (self.bounds.height - 4) / 2, width: self.bounds.width, height: 4)
+        NSColor.labelColor.withAlphaComponent(0.1).setFill()
+        NSBezierPath(roundedRect: track, xRadius: 2, yRadius: 2).fill()
+        let share = min(max(self.fraction, 0), 1)
+        guard share > 0 else { return }
+        var fill = track
+        fill.size.width = max(4, track.width * share)
+        self.color.setFill()
+        NSBezierPath(roundedRect: fill, xRadius: 2, yRadius: 2).fill()
+    }
+}
+
+/// A symbol on a rounded, softly graded square, as in System Settings.
+public final class BentoIcon: NSView {
+    private let symbol: String
+    private let color: NSColor
+    
+    public init(symbol: String, color: NSColor) {
+        self.symbol = symbol
+        self.color = color
+        super.init(frame: .zero)
+        self.widthAnchor.constraint(equalToConstant: 22).isActive = true
+        self.heightAnchor.constraint(equalToConstant: 22).isActive = true
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    public override func draw(_ dirtyRect: NSRect) {
+        let shape = NSBezierPath(roundedRect: self.bounds, xRadius: 5.5, yRadius: 5.5)
+        let top = self.color.blended(withFraction: 0.22, of: .white) ?? self.color
+        NSGradient(starting: top, ending: self.color)?.draw(in: shape, angle: -90)
+        let config = NSImage.SymbolConfiguration(pointSize: 12, weight: .medium).applying(NSImage.SymbolConfiguration(paletteColors: [.white]))
+        guard let image = NSImage(systemSymbolName: self.symbol, accessibilityDescription: nil)?.withSymbolConfiguration(config) else { return }
+        let size = image.size
+        image.draw(in: NSRect(x: (self.bounds.width - size.width) / 2, y: (self.bounds.height - size.height) / 2, width: size.width, height: size.height))
+    }
+}
+
+/// The rounded box every tile of the combined popup sits in. It brightens under the pointer.
+open class BentoBox: NSView {
+    public static let radius: CGFloat = 12
+    private var hovered = false { didSet { if oldValue != self.hovered { self.needsDisplay = true } } }
+    
+    public override init(frame: NSRect) {
+        super.init(frame: frame)
+        self.wantsLayer = true
+        self.layer?.cornerRadius = Self.radius
+        self.layer?.cornerCurve = .continuous
+    }
+    
+    required public init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    open override var wantsUpdateLayer: Bool { true }
+    open override func updateLayer() {
+        self.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(self.hovered ? 0.11 : 0.06).cgColor
+    }
+    
+    open override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        self.trackingAreas.forEach { self.removeTrackingArea($0) }
+        self.addTrackingArea(NSTrackingArea(rect: self.bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self, userInfo: nil))
+    }
+    
+    open override func mouseEntered(with event: NSEvent) { self.hovered = true }
+    open override func mouseExited(with event: NSEvent) { self.hovered = false }
+    open override func viewDidHide() {
+        super.viewDidHide()
+        self.hovered = false
+    }
+}
+
+/// One reading as a tile: what it is, a large value and a bar.
+public final class BentoTile: BentoBox {
+    public enum Size {
+        /// A whole row: icon and name on the left, the value on the right.
+        case wide
+        /// Half a row: icon and name, then the value.
+        case regular
+        /// A third of a row: a small symbol and name, then the value.
+        case compact
+    }
+    
+    public let bar = BentoBar()
+    public let value = LabelField("")
+    /// The small symbol of a compact tile, tinted by the caller.
+    public let glyph = NSImageView()
+    private let action: (() -> Void)?
+    
+    public init(symbol: String, color: NSColor, title: String, size: Size, action: (() -> Void)? = nil) {
+        self.action = action
+        super.init(frame: .zero)
+        
+        let name = LabelField(title)
+        name.font = NSFont.systemFont(ofSize: 11, weight: .medium)
+        name.textColor = .secondaryLabelColor
+        name.lineBreakMode = .byTruncatingTail
+        name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let chevron = NSImageView()
+        chevron.image = NSImage(systemSymbolName: "chevron.right", accessibilityDescription: "Show details")?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold))
+        chevron.contentTintColor = .tertiaryLabelColor
+        chevron.setContentHuggingPriority(.required, for: .horizontal)
+        
+        self.value.font = NSFont.monospacedDigitSystemFont(ofSize: size == .wide ? 22 : 20, weight: .semibold)
+        self.value.textColor = .labelColor
+        self.value.alignment = size == .wide ? .right : .left
+        // Room for the widest reading, so a changing number never reflows the tile.
+        self.value.widthAnchor.constraint(greaterThanOrEqualToConstant: size == .compact ? 54 : 62).isActive = true
+        self.bar.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        
+        let content = NSStackView()
+        content.orientation = .vertical
+        content.alignment = .width
+        content.spacing = 8
+        content.translatesAutoresizingMaskIntoConstraints = false
+        let top = NSStackView()
+        top.orientation = .horizontal
+        top.alignment = .centerY
+        switch size {
+        case .wide:
+            top.spacing = 8
+            [BentoIcon(symbol: symbol, color: color), name, NSView(), self.value, chevron].forEach { top.addArrangedSubview($0) }
+            content.addArrangedSubview(top)
+        case .regular:
+            top.spacing = 8
+            [BentoIcon(symbol: symbol, color: color), name, NSView(), chevron].forEach { top.addArrangedSubview($0) }
+            content.addArrangedSubview(top)
+            content.addArrangedSubview(self.reading())
+            content.setCustomSpacing(6, after: top)
+        case .compact:
+            top.spacing = 4
+            self.glyph.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+                .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 10, weight: .semibold))
+            self.glyph.contentTintColor = color
+            self.glyph.setContentHuggingPriority(.required, for: .horizontal)
+            [self.glyph, name, NSView()].forEach { top.addArrangedSubview($0) }
+            top.heightAnchor.constraint(equalToConstant: 14).isActive = true
+            content.addArrangedSubview(top)
+            content.addArrangedSubview(self.reading())
+            content.setCustomSpacing(4, after: top)
+        }
+        content.addArrangedSubview(self.bar)
+        self.addSubview(content)
+        let inset: CGFloat = size == .compact ? 10 : 12
+        NSLayoutConstraint.activate([
+            content.leadingAnchor.constraint(equalTo: self.leadingAnchor, constant: inset),
+            content.trailingAnchor.constraint(equalTo: self.trailingAnchor, constant: -inset),
+            content.topAnchor.constraint(equalTo: self.topAnchor, constant: 10),
+            content.bottomAnchor.constraint(equalTo: self.bottomAnchor, constant: -12)
+        ])
+        self.toolTip = "Show details"
+    }
+    
+    required public init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    private func reading() -> NSView {
+        let row = NSStackView(views: [self.value, NSView()])
+        row.orientation = .horizontal
+        return row
+    }
+    
+    public override func mouseDown(with event: NSEvent) {
+        if let action = self.action {
+            action()
+        } else {
+            super.mouseDown(with: event)
+        }
+    }
+}

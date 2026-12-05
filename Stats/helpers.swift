@@ -172,7 +172,13 @@ extension AppDelegate {
         Store.shared.set(key: "setupProcess", value: true)
     }
     
+    /// Set when this build has releases of its own. Until then nothing is checked or installed:
+    /// the original project's releases would replace this build with theirs.
+    private static let updatesEnabled = false
+    private static let supportPromptEnabled = false
+    
     internal func checkForNewVersion(silent: Bool = false) {
+        guard Self.updatesEnabled else { return }
         updater.check { result, error in
             if error != nil {
                 debug("error updater.check(): \(error!.localizedDescription)")
@@ -232,6 +238,7 @@ extension AppDelegate {
     }
     
     public func checkIfShouldShowSupportWindow() {
+        guard Self.supportPromptEnabled else { return }
         if !Store.shared.exist(key: "setupProcess") && !Store.shared.exist(key: "runAtLoginInitialized") {
             return
         }
@@ -270,6 +277,7 @@ extension AppDelegate {
     }
     
     public func tryToShowSupportWindow(interaction: Bool = false) {
+        guard Self.supportPromptEnabled else { return }
         guard Store.shared.bool(key: "support_pending", defaultValue: false) else { return }
         
         if SystemStats.shared.auth.hasCredentials() {

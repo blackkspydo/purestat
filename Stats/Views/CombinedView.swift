@@ -292,7 +292,7 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
             let view = Popup(summary: self.summaryValues)
             view.openDetails = { [weak self] module in self?.openDetails(module) }
             self.popupView = view
-            let popup = PopupWindow(title: "Stats", module: .combined, view: view) { _ in }
+            let popup = PopupWindow(title: "PureStats", module: .combined, view: view) { _ in }
             if CombinedLayout.current != .classic {
                 popup.useSystemStyle()
             }
@@ -681,17 +681,29 @@ private final class CombinedCard: NSStackView {
         self.spacing = 6
         self.edgeInsets = NSEdgeInsets(top: 10, left: 12, bottom: 10, right: 12)
         self.wantsLayer = true
-        self.layer?.cornerRadius = 10
+        self.layer?.cornerRadius = BentoBox.radius
+        self.layer?.cornerCurve = .continuous
     }
     
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
     
+    private var hovered = false { didSet { if oldValue != self.hovered { self.needsDisplay = true } } }
+    
     override var wantsUpdateLayer: Bool { true }
     override func updateLayer() {
-        self.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.06).cgColor
+        self.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(self.hovered ? 0.11 : 0.06).cgColor
     }
+    
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        self.trackingAreas.forEach { self.removeTrackingArea($0) }
+        self.addTrackingArea(NSTrackingArea(rect: self.bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self, userInfo: nil))
+    }
+    
+    override func mouseEntered(with event: NSEvent) { self.hovered = true }
+    override func mouseExited(with event: NSEvent) { self.hovered = false }
 }
 
 /// One line of the list layout.
@@ -824,7 +836,7 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
     }
     
     private var summary: [ModuleType: Double] = [:]
-    private var bars: [ModuleType: (bar: CombinedBar, value: NSTextField)] = [:]
+    private var bars: [ModuleType: (bar: BentoBar, value: NSTextField)] = [:]
     private var rows: [String: CombinedRow] = [:]
     private var rowModules: [ModuleType: String] = [:]
     private var details: [String: NSView] = [:]
@@ -995,36 +1007,38 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
         view.widthAnchor.constraint(equalTo: self.widthAnchor).isActive = true
     }
     
+    /// Usage as a bento grid: one tile per module, two to a row, with the first tile
+    /// taking a whole row when the count is odd.
     private func usageCard(_ list: [Module]) -> NSView {
-        let card = CombinedCard()
-        let title = LabelField("Usage")
-        title.font = NSFont.systemFont(ofSize: 11, weight: .semibold)
-        title.textColor = .secondaryLabelColor
-        let header = NSStackView(views: [title, NSView()])
-        header.orientation = .horizontal
-        card.addArrangedSubview(header)
-        card.setCustomSpacing(8, after: header)
-        list.forEach { m in
-            let name = LabelField(localizedString(m.name), size: 13)
-            name.textColor = .secondaryLabelColor
-            name.widthAnchor.constraint(equalToConstant: 54).isActive = true
-            let bar = CombinedBar()
-            bar.setContentHuggingPriority(.defaultLow, for: .horizontal)
-            let value = LabelField("")
-            value.alignment = .right
-            value.textColor = .labelColor
-            value.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)
-            value.widthAnchor.constraint(equalToConstant: 44).isActive = true
-            let row = NSStackView(views: [name, bar, value])
-            row.orientation = .horizontal
-            row.alignment = .centerY
-            row.spacing = 8
-            row.heightAnchor.constraint(equalToConstant: 22).isActive = true
-            let module = m.name
-            card.addArrangedSubview(CombinedLink(content: row) { [weak self] in self?.openDetails(module) })
-            self.bars[m.moduleType] = (bar, value)
+        let grid = NSStackView()
+        grid.orientation = .vertical
+        grid.alignment = .width
+        grid.spacing = self.gap
+        
+        var rest = list
+        var groups: [[Module]] = []
+        if rest.count % 2 == 1 { groups.append([rest.removeFirst()]) }
+        while !rest.isEmpty {
+            groups.append(Array(rest.prefix(2)))
+            rest.removeFirst(min(2, rest.count))
         }
-        return card
+        groups.forEach { group in
+            let row = NSStackView()
+            row.orientation = .horizontal
+            row.distribution = .fillEqually
+            row.spacing = self.gap
+            group.forEach { m in
+                let name = m.name
+                let tile = BentoTile(symbol: combinedSymbol(m.moduleType), color: combinedColor(m.moduleType),
+                                     title: localizedString(m.name), size: group.count == 1 ? .wide : .regular) { [weak self] in
+                    self?.openDetails(name)
+                }
+                row.addArrangedSubview(tile)
+                self.bars[m.moduleType] = (tile.bar, tile.value)
+            }
+            grid.addArrangedSubview(row)
+        }
+        return grid
     }
     
     private func listColumns(_ list: [Module]) -> NSView {

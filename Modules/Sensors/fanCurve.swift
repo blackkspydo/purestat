@@ -484,7 +484,8 @@ internal class FanCard: NSStackView {
         self.spacing = 8
         self.edgeInsets = NSEdgeInsets(top: 10, left: 12, bottom: 10, right: 12)
         self.wantsLayer = true
-        self.layer?.cornerRadius = 10
+        self.layer?.cornerRadius = BentoBox.radius
+        self.layer?.cornerCurve = .continuous
 
         let label = LabelField(title)
         label.font = NSFont.systemFont(ofSize: 11, weight: .semibold)
@@ -515,10 +516,21 @@ internal class FanCard: NSStackView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    private var hovered = false { didSet { if oldValue != self.hovered { self.needsDisplay = true } } }
+
     override var wantsUpdateLayer: Bool { true }
     override func updateLayer() {
-        self.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.06).cgColor
+        self.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(self.hovered ? 0.11 : 0.06).cgColor
     }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        self.trackingAreas.forEach { self.removeTrackingArea($0) }
+        self.addTrackingArea(NSTrackingArea(rect: self.bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self, userInfo: nil))
+    }
+
+    override func mouseEntered(with event: NSEvent) { self.hovered = true }
+    override func mouseExited(with event: NSEvent) { self.hovered = false }
 
     @objc private func openSettings() {
         self.window?.setIsVisible(false)
@@ -804,41 +816,25 @@ internal final class FanControlView: FanCard, CombinedSection_p {
     }
 }
 
-/// The few temperatures worth a glance: hottest GPU and CPU, storage and battery.
-/// Laid out like the usage card: name, a heat bar and the reading, one line each.
-internal final class TemperatureSummaryView: FanCard, CombinedSection_p {
+/// The few temperatures worth a glance: hottest CPU and GPU, storage and battery,
+/// one small tile each. Clicking any of them opens the full sensor list.
+internal final class TemperatureSummaryView: NSStackView, CombinedSection_p {
     let sectionTitle: String = "Temperature"
     var sectionChanged: (() -> Void)?
     private(set) var sectionValue: String = "–"
     private(set) var sectionDetail: String = ""
     var showsDetail: Bool = false
 
-    private let rows = NSStackView()
-    private var lines: [String: (bar: FanBar, value: NSTextField)] = [:]
+    private var tiles: [String: BentoTile] = [:]
     private let order = ["CPU", "GPU", "SSD", "Battery"]
     /// The bar runs from a cool idle to the point where the chip throttles.
     private let scale: ClosedRange<Double> = 30...105
 
     init() {
-        super.init(title: "Temperature")
-        self.rows.orientation = .vertical
-        self.rows.alignment = .width
-        self.rows.spacing = 0
-        self.addArrangedSubview(self.rows)
-        self.rows.widthAnchor.constraint(equalTo: self.widthAnchor, constant: -24).isActive = true
-
-        // The whole card opens the full sensor list; the chevron says so.
-        if let header = self.arrangedSubviews.first as? NSStackView {
-            let more = LabelField("All sensors", size: 11)
-            more.textColor = .tertiaryLabelColor
-            let chevron = NSImageView()
-            chevron.image = NSImage(systemSymbolName: "chevron.right", accessibilityDescription: "Show all sensors")?
-                .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold))
-            chevron.contentTintColor = .tertiaryLabelColor
-            header.spacing = 4
-            header.addArrangedSubview(more)
-            header.addArrangedSubview(chevron)
-        }
+        super.init(frame: .zero)
+        self.orientation = .vertical
+        self.alignment = .width
+        self.spacing = 8
     }
 
     required init?(coder: NSCoder) {
@@ -848,31 +844,23 @@ internal final class TemperatureSummaryView: FanCard, CombinedSection_p {
     func setup(_ sensors: [Sensor_p]?) {
         guard let sensors else { return }
         let readings = self.readings(sensors)
-        self.rows.subviews.forEach { $0.removeFromSuperview() }
-        self.lines = [:]
-        self.order.filter { readings[$0] != nil }.forEach { name in
-            let label = LabelField(name, size: 13)
-            label.textColor = .secondaryLabelColor
-            label.widthAnchor.constraint(equalToConstant: 54).isActive = true
-            let bar = FanBar()
-            bar.setContentHuggingPriority(.defaultLow, for: .horizontal)
-            let value = LabelField("–")
-            value.alignment = .right
-            value.textColor = .labelColor
-            value.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)
-            // Wide enough for "100°", so a reading never moves the bar.
-            value.widthAnchor.constraint(equalToConstant: 44).isActive = true
-            // Same columns as the usage card below, whose lines end in a chevron.
-            let gap = NSView()
-            gap.widthAnchor.constraint(equalToConstant: 7).isActive = true
-            let row = NSStackView(views: [label, bar, value, gap])
+        self.subviews.forEach { $0.removeFromSuperview() }
+        self.tiles = [:]
+        let names = self.order.filter { readings[$0] != nil }
+        // Three fit side by side; four read better as two rows of two.
+        let perRow = names.count == 4 ? 2 : 3
+        stride(from: 0, to: names.count, by: perRow).forEach { start in
+            let row = NSStackView()
             row.orientation = .horizontal
-            row.alignment = .centerY
+            row.distribution = .fillEqually
             row.spacing = 8
-            row.setCustomSpacing(6, after: value)
-            row.heightAnchor.constraint(equalToConstant: 22).isActive = true
-            self.rows.addArrangedSubview(row)
-            self.lines[name] = (bar, value)
+            names[start..<Swift.min(start + perRow, names.count)].forEach { name in
+                let tile = BentoTile(symbol: "thermometer.medium", color: .controlAccentColor, title: name, size: .compact)
+                tile.toolTip = "Show all sensors"
+                row.addArrangedSubview(tile)
+                self.tiles[name] = tile
+            }
+            self.addArrangedSubview(row)
         }
         self.show(readings)
     }
@@ -890,7 +878,8 @@ internal final class TemperatureSummaryView: FanCard, CombinedSection_p {
         if let value = temperatures.filter({ $0.group == .GPU }).map({ $0.value }).max() { result["GPU"] = value }
         if let value = temperatures.filter({ $0.group == .CPU }).map({ $0.value }).max() { result["CPU"] = value }
         if let value = temperatures.first(where: { $0.name == "NAND" })?.value { result["SSD"] = value }
-        if let value = temperatures.first(where: { $0.name == "Battery" })?.value { result["Battery"] = value }
+        // "Battery" on Intel, "Battery 1" and "Battery 2" on Apple silicon: the warmest cell counts.
+        if let value = temperatures.filter({ $0.name.hasPrefix("Battery") }).map({ $0.value }).max() { result["Battery"] = value }
         return result
     }
 
@@ -902,10 +891,11 @@ internal final class TemperatureSummaryView: FanCard, CombinedSection_p {
     private func show(_ readings: [String: Double]) {
         if self.window?.isVisible ?? true {
             readings.forEach { name, value in
-                guard let line = self.lines[name] else { return }
-                line.value.stringValue = temperature(value).replacingOccurrences(of: "C", with: "").replacingOccurrences(of: "F", with: "")
-                line.bar.fraction = Swift.max(0.04, (value - self.scale.lowerBound) / (self.scale.upperBound - self.scale.lowerBound))
-                line.bar.color = self.color(value)
+                guard let tile = self.tiles[name] else { return }
+                tile.value.stringValue = temperature(value).replacingOccurrences(of: "C", with: "").replacingOccurrences(of: "F", with: "")
+                tile.bar.fraction = Swift.max(0.04, (value - self.scale.lowerBound) / (self.scale.upperBound - self.scale.lowerBound))
+                tile.bar.color = self.color(value)
+                tile.glyph.contentTintColor = value >= 85 ? self.color(value) : .secondaryLabelColor
             }
         }
         guard let hottest = readings.filter({ $0.key == "GPU" || $0.key == "CPU" }).max(by: { $0.value < $1.value }) else { return }

@@ -1,163 +1,94 @@
-# Stats
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-white.png">
+    <img src="docs/images/logo-dark.png" alt="purestat." width="320">
+  </picture>
+</p>
 
-<a href="https://github.com/exelban/stats/releases"><p align="center"><img src="https://cdn.mac-stats.com/assets/icon.png" width="120"></p></a>
+<p align="center">System monitor and fan control for the Mac menu bar.</p>
 
-[![Stats](https://cdn.mac-stats.com/assets/images/menus.png)](https://github.com/exelban/stats/releases)
-[![Stats](https://cdn.mac-stats.com/assets/images/popups.png)](https://github.com/exelban/stats/releases)
+![PureStats popup in Curve and Manual fan modes](docs/images/hero.jpg)
 
-macOS system monitor in your menu bar
+PureStats puts your Mac's fans, temperatures, usage and network in one menu bar popup, and lets you take over the fans when macOS is too quiet about it.
 
-## Installation
-### Manual
-You can download the latest version [here](https://github.com/exelban/stats/releases/latest/download/Stats.dmg).
-This will download a file called `Stats.dmg`. Open it and move the app to the application folder.
-
-### Homebrew
-To install it using Homebrew, open the Terminal app and type:
-```bash
-brew install stats
-```
-
-### Headless (SSH)
-To install Stats remotely over SSH and set it up as a remote monitoring agent, run:
-```bash
-curl -fsSL https://cdn.mac-stats.com/install.sh | bash
-```
-The script installs the app, enables the Remote module and prints a URL with an authorization code - open it on any device and sign in to your System Stats account to authorize the machine. After that Stats starts streaming metrics to your account and is registered to launch automatically at login and restart if it stops.
-The Mac needs an active user session (a locked screen is fine) to run the app; on a fully headless machine Stats will start at the next login.
-
-### Uninstall
-Run the uninstall script bundled with the app (requires administrator privileges to remove the SMC helper):
-```bash
-sh /Applications/Stats.app/Contents/Resources/Scripts/uninstall.sh
-```
-
-### Legacy version
-Legacy version for older systems could be found [here](https://mac-stats.com/downloads).
-
-## Requirements
-Stats is supported on macOS 12 (Monterey) and newer.
-Beta versions of macOS are not supported - only stable releases.
-
-## Features
-Stats is an application that allows you to monitor your macOS system.
-
- - CPU utilization
- - GPU utilization
- - Memory usage
- - Disk utilization
- - Network usage
- - Battery level
- - Fan's control (not maintained)
- - Sensors information (Temperature/Voltage/Power)
- - Bluetooth devices
- - Multiple time zone clock
-
-## FAQs
-
-### How do you change the order of the menu bar icons?
-macOS decides the order of the menu bar items not `Stats` - it may change after the first reboot after installing Stats.
-
-To change the order of any menu bar icon - macOS Mojave (version 10.14) and up.
-
-1. Hold down ⌘ (command key).
-2. Drag the icon to the desired position on the menu bar.
-3. Release ⌘ (command key)
-
-### Stats icons do not appear in the menu bar
-macOS 26 introduced a new privacy control under System Settings → Menu Bar. Apps must be explicitly allowed there to display menu bar items. If Stats is running with at least one module active and one widget enabled, but none of its icons show up in the menu bar, this is almost certainly the cause. More details you can find [here](https://github.com/exelban/stats/issues/3120).
-
-**Solution:** open **System Settings → Menu Bar** and toggle **Stats** ON.
-
-### Desktop widgets not showing the data
-Due to a problem with high data load in the system process (`chronod`) responsible for communication between the app and widgets, communication is disabled by default on the Stats side. To enable it, the `macOS widgets` option must be enabled in the Stats settings. More details you can find [here](https://github.com/exelban/stats/issues/2733).
-
-**Solution:** open **Stats Settings** and toggle **macOS widgets** ON.
-
-### Wi-Fi network name shows Unknown
-macOS requires Location Services permission to read the Wi-Fi network name. If access for Stats is disabled, the network name may show as `Unknown` without a permission popup.
-
-**Solution:** open **System Settings → Privacy & Security → Location Services**, make sure Location Services is enabled, and toggle **Stats** ON. Then quit and reopen Stats.
-
-### How to reduce energy impact or CPU usage of Stats?
-Stats tries to be efficient as it's possible. But reading some data periodically is not a cheap task. Each module has its own "price". So, if you want to reduce energy impact from the Stats you need to disable some Stats modules. The most inefficient modules are Sensors and Bluetooth. Disabling these modules could reduce CPU usage and power efficiency by up to 50% in some cases.
+## What it does
 
 ### Fan control
-Fan control is in legacy mode. It does not receive any updates or fixes. It's not dropped from the app just because in the old Macs it works pretty acceptable. I'm open to accepting fixed or improvements (via PR) for this feature in case someone would like to help with that. But have no option and time to provide support for this feature.
 
-### Sensors show incorrect CPU/GPU core count
-CPU/GPU sensors are simply thermal zones (sensors) on the CPU/GPU. They have no relation to the number of cores or specific cores.
-For example, a CPU is typically divided into two clusters: efficiency and performance. Each cluster contains multiple temperature sensors, and Stats simply displays these sensors. However, "CPU Efficient Core 1" does not represent the temperature of a single efficient core—it only indicates one of the temperature sensors within the efficiency core cluster.
-Additionally, with each new SoC, Apple changes the sensor keys. As a result, it takes time to determine which SMC values correspond to the appropriate sensors. If anyone knows how to accurately match the sensors for Apple Silicon, please contact me.
+![The Fans tile in Auto, Manual, Curve and Max](docs/images/fan-modes.jpg)
 
-### App crash – what to do?
-First, ensure that you are using the latest version of Stats. There is a high chance that a fix preventing the crash has already been released. If you are already running the latest version, search both [open and closed issues](https://github.com/exelban/stats/issues?q=is%3Aissue). If the crash has already been reported, add new diagnostic information to the existing issue when comments are open instead of opening a duplicate. Otherwise, use the [bug report form](https://github.com/exelban/stats/issues/new?template=bug_report.yml) and include your Mac model, chip, macOS version and build, Stats version, steps to reproduce, and the complete crash report from Console.
+Four modes, switched from the popup:
 
-### Why my issue was closed without any response?
-Most probably because it's a duplicated issue and there is an answer to the question, report, or proposition. Please use a search by closed issues to get an answer.
-So, if your issue was closed without any response, most probably it already has a response.
+- **Auto**: macOS controls the fans.
+- **Manual**: both fans held at a speed you pick with a slider.
+- **Curve**: fan speed follows the hottest CPU (or CPU and GPU) sensor along a curve you set in Settings.
+- **Max**: both fans at full speed until you switch back.
 
-### External API
-Stats does not collect any telemetry or analytics. The only external requests it makes are to the following APIs:
+Fans are driven by a small privileged helper. It hands the fans back to macOS when the Mac sleeps, when the app quits or stops responding, when no temperature sensor can be read, and when another program takes over the fans. Manual and Max are never remembered across launches, so a fixed speed cannot get stuck on.
 
-- https://api.mac-stats.com – For update checks
-- https://ip.mac-stats.com – For retrieving the public IPv4 and IPv6 addresses
-- https://api.github.com – Fallback for update checks
+### One popup
 
-If you have concerns about these requests, you can block these servers with a network filtering app such as Little Snitch. This disables update checks and prevents the Network module from displaying your public IP address.
+<p align="center"><img src="docs/images/popup.jpg" alt="The combined popup" width="520"></p>
 
-### How to contribute to the project?
-If you want to develop a new feature, or you've found something that doesn't work, the first step is to open an issue so the feature or problem can be discussed. Pull requests should only be opened for existing issues and after discussion; otherwise, they may be closed automatically. There are a few cases where this can be skipped: language changes, and contributors who have already made significant contributions and whose implementations align well with the project.
+A single menu bar item opens a bento-style popup with:
 
-## Open source, but not open contribution
-Stats is an open-source project: the full source code is available under the MIT license, and you are free to read it, learn from it, fork it, and build your own version of the app.
+- the Fans tile
+- CPU, GPU, SSD and battery temperatures
+- CPU, GPU, memory, disk and battery usage
+- network speed
 
-However, it is not an open-contribution project. Stats is developed and maintained by a single person, and keeping the project stable and coherent takes priority over accepting every proposed change. Reviewing external code, testing it across different Macs and macOS versions, and maintaining it afterward often takes more time than writing it in the first place.
+A list layout is available in Settings if you prefer it. On macOS 26 and later the popup uses Liquid Glass, with a style and tint setting.
 
-For that reason, unsolicited pull requests are generally not accepted and may be closed without review. If you want to change or add something, please open an issue first so it can be discussed. The exceptions are translations and language fixes, which are always welcome, and contributions from people who have already made significant contributions to the project.
+![The list layout](docs/images/list.jpg)
 
-The best ways to support the project are reporting bugs, improving translations, and proposing ideas through issues.
+### Detail views
 
-## Supported languages
-- English
-- Polski
-- Українська
-- Русский
-- 中文 (简体) (thanks to [chenguokai](https://github.com/chenguokai), [Tai-Zhou](https://github.com/Tai-Zhou), and [Jerry](https://github.com/Jerry23011))
-- Türkçe (thanks to [yusufozgul](https://github.com/yusufozgul) and [setanarut](https://github.com/setanarut))
-- 한국어 (thanks to [escapeanaemia](https://github.com/escapeanaemia) and [iamhslee](https://github.com/iamhslee))
-- German (thanks to [natterstefan](https://github.com/natterstefan) and [aneitel](https://github.com/aneitel))
-- 中文 (繁體) (thanks to [iamch15542](https://github.com/iamch15542) and [jrthsr700tmax](https://github.com/jrthsr700tmax))
-- Spanish (thanks to [jcconca](https://github.com/jcconca))
-- Vietnamese (thanks to [HXD.VN](https://github.com/xuandung38))
-- French (thanks to [RomainLt](https://github.com/RomainLt))
-- Italian (thanks to [gmcinalli](https://github.com/gmcinalli))
-- Portuguese (Brazil) (thanks to [marcelochaves95](https://github.com/marcelochaves95) and [pedroserigatto](https://github.com/pedroserigatto))
-- Norwegian Bokmål (thanks to [rubjo](https://github.com/rubjo))
-- 日本語 (thanks to [treastrain](https://github.com/treastrain))
-- Portuguese (Portugal) (thanks to [AdamModus](https://github.com/AdamModus))
-- Czech (thanks to [mpl75](https://github.com/mpl75))
-- Magyar (thanks to [moriczr](https://github.com/moriczr))
-- Bulgarian (thanks to [zbrox](https://github.com/zbrox))
-- Romanian (thanks to [razluta](https://github.com/razluta))
-- Dutch (thanks to [ngohungphuc](https://github.com/ngohungphuc))
-- Hrvatski (thanks to [milotype](https://github.com/milotype))
-- Danish (thanks to [casperes1996](https://github.com/casperes1996) and [aleksanderbl29](https://github.com/aleksanderbl29))
-- Catalan (thanks to [davidalonso](https://github.com/davidalonso))
-- Indonesian (thanks to [yooody](https://github.com/yooody))
-- Hebrew (thanks to [BadSugar](https://github.com/BadSugar))
-- Slovenian (thanks to [zigapovhe](https://github.com/zigapovhe))
-- Greek (thanks to [sudoxcess](https://github.com/sudoxcess) and [vaionicle](https://github.com/vaionicle))
-- Persian (thanks to [ShawnAlisson](https://github.com/ShawnAlisson))
-- Slovenský (thanks to [martinbernat](https://github.com/martinbernat))
-- Thai (thanks to [apiphoomchu](https://github.com/apiphoomchu))
-- Estonian (thanks to [postylem](https://github.com/postylem))
-- Hindi (thanks to [patiljignesh](https://github.com/patiljignesh))
-- Finnish (thanks to [eightscrow](https://github.com/eightscrow))
-- Bengali (thanks to [adnan29979](https://github.com/adnan29979))
-- Tamil (thanks to [sabapathy7](https://github.com/sabapathy7))
+![The popup with the CPU and Sensors detail views](docs/images/details.jpg)
 
-You can help by adding a new language or improving the existing translation.
+Clicking a tile opens that module's full view beside the popup: usage history, per-core load, frequency, memory pressure, disk activity, battery health and every sensor.
+
+![CPU, GPU, RAM, Disk and Battery detail views](docs/images/modules.jpg)
+
+## Requirements
+
+- macOS 12 (Monterey) or newer for the app. Liquid Glass needs macOS 26 or newer.
+- Fan control has been tested on one machine: a MacBook Pro with M5 Pro on macOS 27. Other Macs may behave differently; treat it as experimental there.
+
+## Installation
+
+There are no packaged releases yet. Build it from source:
+
+```bash
+git clone https://github.com/blackkspydo/stats.git
+cd stats
+xcodebuild -project Stats.xcodeproj -scheme Stats -configuration Release build
+```
+
+The fan helper runs as root, so macOS only loads it from an app signed with an Apple Developer certificate. Set your own team and signing identity in Xcode, or pass them to `xcodebuild`. The first time you pick Manual, Curve or Max, macOS asks you to allow the helper in **System Settings → General → Login Items**.
+
+Do not run PureStats' fan control alongside another fan controller such as TG Pro or Macs Fan Control. Two programs writing fan speeds will fight each other; PureStats gives the fans back when it notices.
+
+## Good to know
+
+- **No update checks.** The built-in updater is switched off, because it pointed at the original project's releases.
+- **Public IP lookup.** The Network module reads your public address from `ip.mac-stats.com`, a service run by the original project's author. Block that host if you don't want the request made; the Public IP row will then stay empty.
+- **No telemetry.** The app does not collect analytics.
+- **Bundle name.** The app still builds as `Stats.app` and keeps the original bundle identifiers for now.
+
+## Tests
+
+```bash
+python3 Kit/scripts/run-smc-tests.py
+```
+
+This runs the unit tests for the fan curve engine, the fan controller and the SMC layer without touching real fans.
+
+## A fork of Stats
+
+PureStats is a fork of [Stats](https://github.com/exelban/stats) by [Serhiy Mytrovtsiy (exelban)](https://github.com/exelban). The modules, readers, widgets, translations and most of the app are his work and that of the Stats contributors. This fork adds the fan controller and its helper changes, the combined bento popup and list layout, Liquid Glass support, and the new name.
+
+This fork is not affiliated with or supported by the original project. Please do not report problems with PureStats to the Stats issue tracker.
 
 ## License
-[MIT License](https://github.com/exelban/stats/blob/master/LICENSE)
+
+[MIT License](LICENSE). Copyright (c) 2019 Serhiy Mytrovtsiy for the original Stats code; the fork's changes are released under the same license.

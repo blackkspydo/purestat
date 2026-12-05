@@ -647,7 +647,7 @@ private class SetupView_end: NSStackView {
         support.addArrangedSubview(patreon)
         
         content.addArrangedSubview(message)
-        content.addArrangedSubview(support)
+        _ = support
         
         container.addRow(with: [title])
         container.addRow(with: [content])
