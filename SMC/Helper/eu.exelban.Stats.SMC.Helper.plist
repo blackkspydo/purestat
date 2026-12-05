@@ -11,6 +11,14 @@
 		<key>eu.exelban.Stats.SMC.Helper</key>
 		<true/>
 	</dict>
+	<key>KeepAlive</key>
+	<dict>
+		<key>PathState</key>
+		<dict>
+			<key>/var/run/eu.exelban.Stats.SMC.Helper.holding</key>
+			<true/>
+		</dict>
+	</dict>
 	<key>AssociatedBundleIdentifiers</key>
 	<array>
 		<string>eu.exelban.Stats</string>

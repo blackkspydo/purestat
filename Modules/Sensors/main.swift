@@ -17,6 +17,9 @@ public class Sensors: Module {
     private let popupView: Popup
     private let settingsView: Settings
     private let portalView: Portal
+    private let fanControlView: FanControlView = FanControlView()
+    private let temperatureView: TemperatureSummaryView = TemperatureSummaryView()
+    public override var combinedSections: [CombinedSection_p] { [self.fanControlView, self.temperatureView] }
     private let notificationsView: Notifications
     
     private var fanValueState: FanValue {
@@ -48,6 +51,8 @@ public class Sensors: Module {
         self.settingsView.setList(self.sensorsReader?.list.sensors)
         self.popupView.setup(self.sensorsReader?.list.sensors)
         self.portalView.setup(self.sensorsReader?.list.sensors)
+        self.fanControlView.setup(self.sensorsReader?.list.sensors)
+        self.temperatureView.setup(self.sensorsReader?.list.sensors)
         self.notificationsView.setup(self.sensorsReader?.list.sensors)
         
         self.settingsView.callback = { [weak self] in
@@ -62,6 +67,8 @@ public class Sensors: Module {
                 DispatchQueue.main.async {
                     self?.popupView.setup(self?.sensorsReader?.list.sensors)
                     self?.portalView.setup(self?.sensorsReader?.list.sensors)
+                    self?.fanControlView.setup(self?.sensorsReader?.list.sensors)
+                    self?.temperatureView.setup(self?.sensorsReader?.list.sensors)
                     self?.settingsView.setList(self?.sensorsReader?.list.sensors)
                     self?.notificationsView.setup(self?.sensorsReader?.list.sensors)
                 }
@@ -73,6 +80,8 @@ public class Sensors: Module {
                 DispatchQueue.main.async {
                     self?.popupView.setup(self?.sensorsReader?.list.sensors)
                     self?.portalView.setup(self?.sensorsReader?.list.sensors)
+                    self?.fanControlView.setup(self?.sensorsReader?.list.sensors)
+                    self?.temperatureView.setup(self?.sensorsReader?.list.sensors)
                     self?.settingsView.setList(self?.sensorsReader?.list.sensors)
                     self?.notificationsView.setup(self?.sensorsReader?.list.sensors)
                 }
@@ -85,9 +94,15 @@ public class Sensors: Module {
         }
         
         self.setReaders([self.sensorsReader])
+        
+        FanCurveManager.shared.sensors = { [weak self] in
+            self?.sensorsReader?.list.sensors ?? []
+        }
+        FanCurveManager.shared.start()
     }
     
     public override func willTerminate() {
+        FanCurveManager.shared.terminate()
         guard SMCHelper.shared.isActive(), let reader = self.sensorsReader else { return }
         
         reader.list.sensors.filter({ $0 is Fan }).forEach { (s: Sensor_p) in
@@ -104,6 +119,8 @@ public class Sensors: Module {
         
         self.popupView.usageCallback(value.sensors)
         self.portalView.usageCallback(value.sensors)
+        self.fanControlView.usageCallback(value.sensors)
+        self.temperatureView.usageCallback(value.sensors)
         self.notificationsView.usageCallback(value.sensors)
         
         let activeWidgets = self.menuBar.widgets.filter{ $0.isActive }

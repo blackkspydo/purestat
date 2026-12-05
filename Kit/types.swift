@@ -309,6 +309,8 @@ public extension Notification.Name {
     static let syncFansControl = Notification.Name("syncFansControl")
     static let checkFanModes = Notification.Name("checkFanModes")
     static let fanHelperState = Notification.Name("fanHelperState")
+    static let fanControlLost = Notification.Name("fanControlLost")
+    static let fanControlStatus = Notification.Name("fanControlStatus")
     static let toggleOneView = Notification.Name("toggleOneView")
     static let widgetRearrange = Notification.Name("widgetRearrange")
     static let moduleRearrange = Notification.Name("moduleRearrange")

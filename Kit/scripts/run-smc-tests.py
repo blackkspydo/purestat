@@ -129,7 +129,51 @@ def run(analyze=False):
                 subprocess.run([str(executable)], check=True, env=env, timeout=60)
 
 
+def run_curve():
+    """Fan curve and controller logic is pure Swift, so it compiles and runs with no OS fakes."""
+    sdk = subprocess.check_output(["xcrun", "--sdk", "macosx", "--show-sdk-path"], text=True).strip()
+    platform = Path(subprocess.check_output(
+        ["xcrun", "--sdk", "macosx", "--show-sdk-platform-path"], text=True).strip())
+    frameworks = platform / "Developer/Library/Frameworks"
+    private_frameworks = platform / "Developer/Library/PrivateFrameworks"
+    libraries = platform / "Developer/usr/lib"
+    suites = {"FanCurveTests": "FanCurve.swift", "FanControllerTests": "FanController.swift"}
+    with tempfile.TemporaryDirectory(prefix="stats-curve-tests-") as directory:
+        build = Path(directory)
+        env = dict(os.environ, SWIFT_MODULECACHE_PATH=str(build / "cache"))
+        main = "import XCTest\nimport Darwin\nvar ok = true\n"
+        sources = [str(ROOT / "SMC/FanCurve.swift"), str(ROOT / "SMC/FanController.swift")]
+        total = 0
+        for suite, filename in suites.items():
+            tests = (TESTS / filename).read_text()
+            names = re.findall(r"^    func (test\w+)\(\)", tests, re.MULTILINE)
+            if not names or len(names) != len(set(names)):
+                raise RuntimeError(f"Missing or duplicate tests in {filename}")
+            total += len(names)
+            # swiftc rejects two files with one name, and the tests share names with the sources.
+            copy = build / f"{suite}.swift"
+            copy.write_text(tests)
+            sources.append(str(copy))
+            main += (f"do {{ let suite = {suite}.defaultTestSuite\nsuite.run()\n"
+                     f"ok = ok && suite.testRun?.hasSucceeded == true && suite.testRun?.executionCount == {len(names)} }}\n")
+        (build / "main.swift").write_text(main + "exit(ok ? 0 : 1)\n")
+        print(f"\nRunning {total} fan curve and controller tests", flush=True)
+        executable = build / "curve"
+        subprocess.run(["xcrun", "swiftc", "-sdk", sdk, "-swift-version", "5", "-g",
+                        "-module-cache-path", str(build / "cache"),
+                        "-I", str(libraries), "-L", str(libraries),
+                        "-Xlinker", "-rpath", "-Xlinker", str(libraries),
+                        "-F", str(frameworks), "-Xlinker", "-rpath", "-Xlinker", str(frameworks),
+                        "-Xlinker", "-rpath", "-Xlinker", str(private_frameworks),
+                        *sources, str(build / "main.swift"), "-o", str(executable)],
+                       check=True, env=env, timeout=180)
+        subprocess.run([str(executable)], check=True, env=env, timeout=60)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--analyze", action="store_true", help="Run SwiftLint on the standalone tests")
-    run(analyze=parser.parse_args().analyze)
+    args = parser.parse_args()
+    run(analyze=args.analyze)
+    if not args.analyze:
+        run_curve()

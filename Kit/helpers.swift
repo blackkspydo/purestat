@@ -497,10 +497,12 @@ public func popupWithColorRow(_ view: NSView, color: NSColor, title: String, val
     return (colorView, labelView, valueView)
 }
 
-public func portalWithColorRow(_ v: NSStackView, color: NSColor, title: String) -> (NSView, ValueField) {
+/// `reserve` is the widest text the value can show. The value keeps that much room and uses
+/// fixed-width digits, so nothing around it moves when the number grows or shrinks.
+public func portalWithColorRow(_ v: NSStackView, color: NSColor, title: String, reserve: String? = nil) -> (NSView, ValueField) {
     let view: NSStackView = NSStackView()
     view.orientation = .horizontal
-    view.distribution = .fillProportionally
+    view.distribution = reserve == nil ? .fillProportionally : .fill
     view.spacing = 1
     
     let colorView: ColorBlock = ColorBlock(frame: NSRect(x: 3, y: 6, width: 10, height: 10), color: color)
@@ -510,6 +512,15 @@ public func portalWithColorRow(_ v: NSStackView, color: NSColor, title: String) 
     
     let valueView: ValueField = ValueField()
     valueView.font = NSFont.systemFont(ofSize: 12, weight: .regular)
+    if let reserve {
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+        valueView.font = font
+        valueView.alignment = .right
+        let width = ceil((reserve as NSString).size(withAttributes: [.font: font]).width) + 6
+        valueView.widthAnchor.constraint(equalToConstant: width).isActive = true
+        labelView.lineBreakMode = .byTruncatingTail
+        labelView.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    }
     
     view.addArrangedSubview(colorView)
     view.addArrangedSubview(labelView)
@@ -1039,6 +1050,7 @@ public class SMCHelper {
                 NSLog("set fan speed: \(result)")
             }
         }
+        self.startHeartbeat()
     }
     
     public func setFanMode(_ id: Int, mode: Int) {
@@ -1048,11 +1060,103 @@ public class SMCHelper {
                 NSLog("set fan mode: \(result)")
             }
         }
+        if mode == FanMode.forced.rawValue {
+            self.startHeartbeat()
+        }
     }
     
     public func resetFanControl() {
         guard let helper = self.helper(nil) else { return }
         helper.resetFanControl { _ in }
+    }
+    
+    // MARK: - fan curve and keep-alive
+    
+    /// What the helper last reported. Nil until the first reply.
+    public private(set) var fanStatus: FanControlStatus?
+    private var heartbeatTimer: Timer?
+    /// Counts fan commands, so a keep-alive reply that predates the latest one is ignored.
+    private var commandGeneration: Int = 0
+    private let generationLock = NSLock()
+    private var currentGeneration: Int {
+        self.generationLock.lock()
+        defer { self.generationLock.unlock() }
+        return self.commandGeneration
+    }
+    
+    /// Starts the temperature curve in the helper. The completion runs on the main queue
+    /// with nil on success, otherwise the reason the helper refused.
+    public func armCurve(_ config: FanCurveConfig, sensors: [String], guardSensors: [String] = [], completion: @escaping (String?) -> Void) {
+        let done: (String?) -> Void = { reason in DispatchQueue.main.async { completion(reason) } }
+        guard let data = try? JSONEncoder().encode(config), let helper = self.helper({ connected in
+            if !connected { done("the fan helper is not available") }
+        }) else {
+            done("the fan helper is not available")
+            return
+        }
+        helper.armCurve(config: data, sensors: sensors, guardSensors: guardSensors) { [weak self] reason in
+            if reason == nil { self?.startHeartbeat() }
+            done(reason)
+        }
+    }
+    
+    /// Hands every fan back to the system.
+    public func disarm(completion: @escaping (Bool) -> Void = { _ in }) {
+        guard let helper = self.helper({ connected in
+            if !connected { DispatchQueue.main.async { completion(false) } }
+        }) else { return }
+        helper.disarm { released in
+            DispatchQueue.main.async { completion(released) }
+        }
+    }
+    
+    /// The helper hands the fans back unless it keeps hearing from the app, so the
+    /// keep-alive runs for as long as the helper holds anything on the app's behalf.
+    private func startHeartbeat() {
+        self.generationLock.lock()
+        self.commandGeneration += 1
+        self.generationLock.unlock()
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.heartbeatTimer == nil else { return }
+            let timer = Timer(timeInterval: 3, repeats: true) { [weak self] _ in self?.beat() }
+            timer.tolerance = 0.5
+            RunLoop.main.add(timer, forMode: .common)
+            self.heartbeatTimer = timer
+        }
+    }
+    
+    private func stopHeartbeat() {
+        self.heartbeatTimer?.invalidate()
+        self.heartbeatTimer = nil
+    }
+    
+    private func beat() {
+        guard let helper = self.helper(nil) else { return }
+        let generation = self.currentGeneration
+        helper.heartbeat { [weak self] data in
+            guard let data, let status = try? JSONDecoder().decode(FanControlStatus.self, from: data) else { return }
+            DispatchQueue.main.async {
+                guard let self, generation == self.currentGeneration else { return }
+                self.fanStatus = status
+                NotificationCenter.default.post(name: .fanControlStatus, object: nil)
+                guard status.state == .idle else { return }
+                self.stopHeartbeat()
+                if let reason = status.fault {
+                    NotificationCenter.default.post(name: .fanControlLost, object: nil, userInfo: ["reason": reason])
+                }
+            }
+        }
+    }
+    
+    /// The helper process went away mid-session. Its successor hands the fans back when it
+    /// starts, and one call here is what starts it.
+    private func helperInterrupted() {
+        guard self.heartbeatTimer != nil else { return }
+        self.stopHeartbeat()
+        NotificationCenter.default.post(name: .fanControlLost, object: nil, userInfo: ["reason": "the fan helper restarted"])
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            self?.beat()
+        }
     }
     
     public func isActive() -> Bool {
@@ -1218,6 +1322,12 @@ public class SMCHelper {
             self?.connection?.invalidationHandler = nil
             OperationQueue.main.addOperation { [weak self] in
                 self?.connection = nil
+                self?.helperInterrupted()
+            }
+        }
+        connection.interruptionHandler = { [weak self] in
+            OperationQueue.main.addOperation { [weak self] in
+                self?.helperInterrupted()
             }
         }
         

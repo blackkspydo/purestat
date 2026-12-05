@@ -420,6 +420,19 @@ final class SMCTests: XCTestCase {
         XCTAssertEqual(self.fake.entries["F0Tg"]!.bytes, Float(6000).bytes)
         XCTAssertEqual(self.fake.writes, ["F0Tg"])
     }
+    func testFanSpeedRaisesToMinimumButKeepsZero() {
+        self.fan()
+        self.fake.put("F0Mn", "flt ", Float(1350).bytes)
+        XCTAssertTrue(self.smc.setFanSpeed(0, speed: 900))
+        XCTAssertEqual(self.fake.entries["F0Tg"]!.bytes, Float(1350).bytes)
+        XCTAssertTrue(self.smc.setFanSpeed(0, speed: 0))
+        XCTAssertEqual(self.fake.entries["F0Tg"]!.bytes, Float(0).bytes)
+    }
+    func testFanWritesReportFailure() {
+        XCTAssertFalse(self.smc.setFanSpeed(0, speed: 2000))
+        XCTAssertFalse(self.smc.setFanSpeed(10, speed: 2000))
+        XCTAssertFalse(self.smc.setFanMode(10, mode: .forced))
+    }
     func testAutomaticModeClassification() {
         XCTAssertTrue(FanMode.automatic.isAutomatic)
         XCTAssertTrue(FanMode.auto3.isAutomatic)
@@ -471,6 +484,39 @@ final class SMCTests: XCTestCase {
         XCTAssertEqual(self.fake.writes, ["F0md", "F0Tg"])
         XCTAssertEqual(self.fake.entries["F0md"]!.bytes, [0])
         XCTAssertEqual(self.fake.entries["F0Tg"]!.bytes, Float(0).bytes)
+    }
+    func testARMReleaseDoesNotZeroTargetWhenModeWriteFails() {
+        self.fan()
+        self.fake.firmwareErrors["6:F0md"] = 1
+        XCTAssertFalse(self.smc.setFanMode(0, mode: .automatic))
+        XCTAssertFalse(self.fake.calls.contains("6:F0Tg"))
+        XCTAssertEqual(self.fake.entries["F0Tg"]!.bytes, Float(1000).bytes)
+    }
+    func testARMReleaseDoesNotZeroTargetWhenModeIsUnreadable() {
+        self.fan()
+        XCTAssertEqual(self.smc.fanModeKey(0), "F0md")
+        self.fake.transportErrors.insert("5:F0md")
+        XCTAssertFalse(self.smc.releaseFan(0))
+        XCTAssertTrue(self.fake.writes.isEmpty)
+    }
+    func testARMReleaseReadsModeBackBeforeZeroingTarget() {
+        self.fan()
+        XCTAssertTrue(self.smc.releaseFan(0))
+        let modeWrite = self.fake.calls.firstIndex(of: "6:F0md")!
+        let targetWrite = self.fake.calls.firstIndex(of: "6:F0Tg")!
+        XCTAssertTrue(self.fake.calls[modeWrite..<targetWrite].contains("5:F0md"))
+    }
+    func testARMReleaseSkipsWritesWhenAlreadyReleased() {
+        self.fan(mode: 0)
+        self.fake.put("F0Tg", "flt ", Float(0).bytes)
+        XCTAssertTrue(self.smc.releaseFan(0))
+        XCTAssertTrue(self.fake.writes.isEmpty)
+    }
+    func testARMResetReleasesTargetsToo() {
+        self.fake.put("FNum", [1])
+        self.fan()
+        XCTAssertTrue(self.smc.resetFanControl())
+        XCTAssertEqual(self.fake.writes, ["F0md", "F0Tg"])
     }
     func testARMAuto3RestoresAutomaticControl() {
         self.fan()
@@ -692,6 +738,11 @@ final class FakeHelperProxy: NSObject, HelperProtocol {
     func resetFanControl(completion: @escaping (String?) -> Void) {
         XCTFail("Per-fan restoration should preserve the existing helper protocol usage")
     }
+    func armCurve(config: Data, sensors: [String], guardSensors: [String], completion: @escaping (String?) -> Void) {
+        XCTFail("Fan restoration must not arm a curve")
+    }
+    func heartbeat(completion: @escaping (Data?) -> Void) { completion(nil) }
+    func disarm(completion: @escaping (Bool) -> Void) { completion(true) }
     func uninstall() { FakeHelperEnvironment.current.events.append("legacy-uninstall") }
 }
 

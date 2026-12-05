@@ -32,6 +32,11 @@ internal class Settings: NSStackView, Settings_v {
     private var sensorsPrefs: PreferencesSection?
     private var selectedSensor: String = "Average System Total"
     
+    private var curveDraft: [FanCurvePoint] = []
+    private var curveSwitch: NSPopUpButton?
+    private var curveStatus: NSTextField?
+    private var curveError: String?
+    
     public init(_ module: ModuleType) {
         self.title = module.stringValue
         self.hidState = SystemKit.shared.device.platform == .m1 ? true : false
@@ -71,6 +76,8 @@ internal class Settings: NSStackView, Settings_v {
                 state: self.fansSyncState
             ))
         ]))
+        
+        self.addArrangedSubview(self.fanCurveSection())
         
         var sensorsRows: [PreferencesRow] = [
             PreferencesRow(localizedString("Show unknown sensors"), component: self.switchView(
@@ -167,6 +174,81 @@ internal class Settings: NSStackView, Settings_v {
         guard let list else { return }
         self.list = self.unknownSensorsState ? list : list.filter({ $0.group != .unknown })
         self.load(widgets: self.widgets)
+    }
+    
+    // MARK: - fan curve
+    
+    private func fanCurveSection() -> PreferencesSection {
+        let manager = FanCurveManager.shared
+        // The editor shows three points; a stored curve of another shape falls back to the standard one.
+        let stored = manager.config.points
+        self.curveDraft = stored.count == 3 ? stored : FanCurveConfig.standard.points
+        
+        let toggle = self.selectView(action: #selector(self.changeFanMode), items: FanControlModes, selected: manager.mode.rawValue)
+        self.curveSwitch = toggle
+        
+        let status = LabelField(manager.statusText)
+        status.alignment = .right
+        status.lineBreakMode = .byTruncatingTail
+        status.toolTip = manager.statusText
+        status.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        self.curveStatus = status
+        
+        var rows: [PreferencesRow] = [
+            PreferencesRow(localizedString("Fan control"), component: toggle),
+            PreferencesRow(localizedString("Status"), component: status),
+            PreferencesRow(localizedString("Temperature source"), component: self.selectView(
+                action: #selector(self.changeFanCurveSource),
+                items: FanCurveSources,
+                selected: manager.source.rawValue
+            ))
+        ]
+        for i in 0..<self.curveDraft.count {
+            let point = self.curveDraft[i]
+            let row = NSStackView()
+            row.orientation = .horizontal
+            row.spacing = Constants.Settings.margin
+            row.addArrangedSubview(StepperInput(Int(point.temperature.rounded()), range: NSRange(location: 30, length: 70), unit: "°C", callback: { [weak self] value in
+                self?.curveDraft[i].temperature = Double(value)
+                self?.applyCurveDraft()
+            }))
+            row.addArrangedSubview(StepperInput(Int(point.percent.rounded()), range: NSRange(location: 0, length: 100), unit: "%", callback: { [weak self] value in
+                self?.curveDraft[i].percent = Double(value)
+                self?.applyCurveDraft()
+            }))
+            let title = i == 0 ? localizedString("Take over at") : "\(localizedString("Point")) \(i + 1)"
+            rows.append(PreferencesRow(title, component: row))
+        }
+        
+        manager.observe { [weak self] in
+            self?.refreshFanCurve()
+        }
+        return PreferencesSection(title: localizedString("Fan curve"), rows)
+    }
+    
+    private func refreshFanCurve() {
+        let manager = FanCurveManager.shared
+        self.curveSwitch?.selectItem(at: FanControlMode.allCases.firstIndex(of: manager.mode) ?? 0)
+        let text = self.curveError ?? manager.statusText
+        self.curveStatus?.stringValue = text
+        self.curveStatus?.toolTip = text
+    }
+    
+    private func applyCurveDraft() {
+        var config = FanCurveManager.shared.config
+        config.points = self.curveDraft
+        self.curveError = FanCurveManager.shared.setConfig(config) ? nil : "Not saved: temperatures must rise and speeds must not fall"
+        self.refreshFanCurve()
+    }
+    
+    @objc private func changeFanMode(_ sender: NSMenuItem) {
+        guard let key = sender.representedObject as? String, let mode = FanControlMode(rawValue: key) else { return }
+        FanCurveManager.shared.setMode(mode)
+        self.refreshFanCurve()
+    }
+    @objc private func changeFanCurveSource(_ sender: NSMenuItem) {
+        guard let key = sender.representedObject as? String, let source = FanCurveSource(rawValue: key) else { return }
+        FanCurveManager.shared.setSource(source)
     }
     
     @objc private func toggleSensor(_ sender: NSControl) {

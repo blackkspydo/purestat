@@ -169,6 +169,7 @@ class ApplicationSettings: NSStackView {
             ))
         ])
         scrollView.stackView.addArrangedSubview(self.combinedModulesView!)
+        scrollView.stackView.addArrangedSubview(self.glassSection())
         self.updateCombinedModulesSettings()
         
         self.remoteControlBtn = self.switchView(
@@ -421,6 +422,53 @@ class ApplicationSettings: NSStackView {
     @objc private func toggleCombinedModulesSeparator(_ sender: NSButton) {
         self.combinedModulesSeparator = sender.state == NSControl.StateValue.on
         NotificationCenter.default.post(name: .moduleRearrange, object: nil, userInfo: nil)
+    }
+    
+    private func glassSection() -> NSView {
+        var rows: [PreferencesRow] = [
+            PreferencesRow(localizedString("Combined popup layout"), component: self.selectView(
+                action: #selector(self.toggleCombinedLayout),
+                items: CombinedLayout.all,
+                selected: CombinedLayout.current.rawValue
+            ))
+        ]
+        guard #available(macOS 26.0, *) else { return PreferencesSection(rows) }
+        rows.append(contentsOf: [
+            PreferencesRow(localizedString("Glass"), component: self.selectView(
+                action: #selector(self.toggleGlassStyle),
+                items: GlassAppearance.styles,
+                selected: GlassAppearance.style
+            )),
+            PreferencesRow(localizedString("Tint strength"), component: self.sliderView(
+                action: #selector(self.changeGlassTint),
+                value: GlassAppearance.tint,
+                initialValue: "\(GlassAppearance.tint)%",
+                min: 0,
+                max: 100
+            ))
+        ])
+        return PreferencesSection(rows)
+    }
+    
+    @objc private func toggleGlassStyle(_ sender: NSMenuItem) {
+        guard let key = sender.representedObject as? String else { return }
+        GlassAppearance.style = key
+        NotificationCenter.default.post(name: GlassAppearance.changed, object: nil, userInfo: nil)
+    }
+    
+    @objc private func changeGlassTint(_ sender: NSSlider) {
+        let value = Int(sender.intValue)
+        GlassAppearance.tint = value
+        if let field = sender.superview?.subviews.last(where: { $0 is NSTextField }) as? NSTextField {
+            field.stringValue = "\(value)%"
+        }
+        NotificationCenter.default.post(name: GlassAppearance.changed, object: nil, userInfo: nil)
+    }
+    
+    @objc private func toggleCombinedLayout(_ sender: NSMenuItem) {
+        guard let key = sender.representedObject as? String, let layout = CombinedLayout(rawValue: key) else { return }
+        CombinedLayout.current = layout
+        NotificationCenter.default.post(name: .combinedLayout, object: nil, userInfo: nil)
     }
     
     @objc private func toggleCombinedModulesPopup(_ sender: NSButton) {

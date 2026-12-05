@@ -16,6 +16,18 @@ public protocol Portal_p: NSView {
     var height: CGFloat { get }
 }
 
+/// A self-sizing block in the combined popup that is not a whole module.
+public protocol CombinedSection_p: NSView {
+    var sectionTitle: String { get }
+    /// The one value shown for it in the list layout, and the line under its title.
+    var sectionValue: String { get }
+    var sectionDetail: String { get }
+    /// Whether to show the extra content there is room for in the list layout.
+    var showsDetail: Bool { get set }
+    /// Called on the main queue when the value or the line changes.
+    var sectionChanged: (() -> Void)? { get set }
+}
+
 open class PortalWrapper: NSStackView, Portal_p {
     public var name: String
     public var height: CGFloat

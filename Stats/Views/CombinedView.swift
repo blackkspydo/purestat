@@ -16,6 +16,8 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
     private var menuBarItem: NSStatusItem? = nil
     private var view: NSView = NSView(frame: NSRect(x: 0, y: 0, width: 0, height: Constants.Widget.height))
     private var popup: PopupWindow? = nil
+    private var popupView: Popup? = nil
+    private var summaryValues: [ModuleType: Double] = [:]
     private var clickMonitor: Any? = nil
     private let summary: CombinedSummaryWidget = CombinedSummaryWidget()
     
@@ -60,6 +62,8 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
             m.summaryCallback = { [weak self] module, value in
                 guard let self else { return }
                 self.summary.setValue(for: module, with: value)
+                self.summaryValues[module] = value
+                self.popupView?.setSummary(module, value)
                 guard self.status, CombinedModulesWidget.current.isSummaryWidget else { return }
                 self.updateSummary()
             }
@@ -74,6 +78,28 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
             return self.handleAlternateClick(event)
         }
         
+        // Development aid: opens the popup in a given layout and reports its window number,
+        // so it can be captured without clicking the menu bar. Object is "layout|file".
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("eu.exelban.Stats.debug.combined"), object: nil, queue: .main) { [weak self] notification in
+            guard let self, let parts = (notification.object as? String)?.split(separator: "|", maxSplits: 1), parts.count == 2 else { return }
+            if let layout = CombinedLayout(rawValue: String(parts[0])), layout != CombinedLayout.current {
+                CombinedLayout.current = layout
+                NotificationCenter.default.post(name: .combinedLayout, object: nil, userInfo: nil)
+            }
+            if self.popup?.isVisible != true {
+                self.togglePopup()
+            }
+            if parts[0].hasPrefix("open:") {
+                let file = String(parts[1])
+                self.openDetails(String(parts[0].dropFirst(5)))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                    let list = NSApp.windows.filter({ $0 is PopupWindow && $0.isVisible }).map({ "\($0.windowNumber) \($0.frame)" })
+                    try? list.joined(separator: "\n").write(toFile: file, atomically: true, encoding: .utf8)
+                }
+                return
+            }
+            try? "\(self.popup?.windowNumber ?? 0)".write(toFile: String(parts[1]), atomically: true, encoding: .utf8)
+        }
         NotificationCenter.default.addObserver(self, selector: #selector(self.listenForStateChange), name: .toggleOneView, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(self.listenForStateChange), name: .pause, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(self.listenForModuleRearrrange), name: .moduleRearrange, object: nil)
@@ -234,11 +260,45 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
         NotificationCenter.default.post(name: .togglePopup, object: nil, userInfo: userInfo)
     }
     
+    /// Opens a module's full popup next to the combined one, the way a fly-out would.
+    private func openDetails(_ module: String) {
+        guard let popup = self.popup, popup.isVisible else { return }
+        let width = Constants.Popup.width + Constants.Popup.margins * 2
+        let screen = popup.screen ?? NSScreen.main
+        var x = popup.frame.minX - width - 6
+        if let screen, x < screen.frame.minX {
+            x = popup.frame.maxX + 6
+        }
+        NotificationCenter.default.post(name: .togglePopup, object: nil, userInfo: [
+            "module": module,
+            "origin": CGPoint(x: x + width / 2, y: popup.frame.maxY + 3),
+            "center": CGFloat(0)
+        ])
+    }
+    
+    /// The combined popup stays while one of its detail popups has the focus, and closes with them.
+    @objc private func popupResignedKey(_ notification: Notification) {
+        guard notification.object is PopupWindow else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let popup = self.popup, popup.isVisible, !(NSApp.keyWindow is PopupWindow) else { return }
+            popup.dismissIfUnlocked()
+        }
+    }
+    
     private func togglePopup() {
         guard let item = self.menuBarItem, let window = item.button?.window else { return }
         
         if self.popup == nil {
-            self.popup = PopupWindow(title: "Combined modules", module: .combined, view: Popup()) { _ in }
+            let view = Popup(summary: self.summaryValues)
+            view.openDetails = { [weak self] module in self?.openDetails(module) }
+            self.popupView = view
+            let popup = PopupWindow(title: "Stats", module: .combined, view: view) { _ in }
+            if CombinedLayout.current != .classic {
+                popup.useSystemStyle()
+            }
+            popup.staysOpenBesidePopups = true
+            NotificationCenter.default.addObserver(self, selector: #selector(self.popupResignedKey), name: NSWindow.didResignKeyNotification, object: nil)
+            self.popup = popup
         }
         guard let popup = self.popup else { return }
         
@@ -436,23 +496,367 @@ private class SeparatorLineView: NSView {
     }
 }
 
-private class Popup: NSStackView, Popup_p {
+internal extension Notification.Name {
+    static let combinedLayout = Notification.Name("combinedLayout")
+}
+
+/// How the combined popup is laid out.
+internal enum CombinedLayout: String {
+    /// Fans and temperatures first, then one compact card of usage bars.
+    case cards
+    /// One short line per module; the selected line opens its details beside the list.
+    case list
+    /// Every module's section, one under the other.
+    case classic
+    
+    static let all: [KeyValue_t] = [
+        KeyValue_t(key: CombinedLayout.cards.rawValue, value: "Cards"),
+        KeyValue_t(key: CombinedLayout.list.rawValue, value: "List with details"),
+        KeyValue_t(key: CombinedLayout.classic.rawValue, value: "Classic")
+    ]
+    
+    static var current: CombinedLayout {
+        get { CombinedLayout(rawValue: Store.shared.string(key: "CombinedModules_layout", defaultValue: CombinedLayout.cards.rawValue)) ?? .cards }
+        set { Store.shared.set(key: "CombinedModules_layout", value: newValue.rawValue) }
+    }
+}
+
+private final class CombinedClick: NSClickGestureRecognizer {
+    var module: String = ""
+}
+
+private func combinedColor(_ type: ModuleType) -> NSColor {
+    switch type {
+    case .CPU: return .systemBlue
+    case .GPU: return .systemPurple
+    case .RAM: return .systemOrange
+    case .sensors: return .systemPink
+    case .network: return .systemTeal
+    case .battery: return .systemGreen
+    default: return .systemGray
+    }
+}
+
+private func combinedSymbol(_ type: ModuleType) -> String {
+    switch type {
+    case .CPU: return "cpu.fill"
+    case .GPU: return "square.stack.3d.up.fill"
+    case .RAM: return "memorychip.fill"
+    case .disk: return "internaldrive.fill"
+    case .sensors: return "sensor.fill"
+    case .network: return "arrow.up.arrow.down"
+    case .battery: return "battery.100percent"
+    case .bluetooth: return "wave.3.right"
+    case .clock: return "clock.fill"
+    default: return "square.grid.2x2.fill"
+    }
+}
+
+/// Usage bars share one colour and change it only as a warning, as the system's level indicators do.
+private func combinedLevelColor(_ type: ModuleType, _ value: Double) -> NSColor {
+    if type == .battery {
+        return value <= 0.1 ? .systemRed : value <= 0.2 ? .systemOrange : .systemGreen
+    }
+    return value >= 0.95 ? .systemRed : value >= 0.85 ? .systemOrange : .controlAccentColor
+}
+
+/// A filled symbol on a coloured rounded square, as in System Settings.
+private final class CombinedIcon: NSView {
+    private let symbol: String
+    private let color: NSColor
+    
+    init(symbol: String, color: NSColor) {
+        self.symbol = symbol
+        self.color = color
+        super.init(frame: .zero)
+        self.widthAnchor.constraint(equalToConstant: 22).isActive = true
+        self.heightAnchor.constraint(equalToConstant: 22).isActive = true
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    override func draw(_ dirtyRect: NSRect) {
+        let shape = NSBezierPath(roundedRect: self.bounds, xRadius: 5.5, yRadius: 5.5)
+        let top = self.color.blended(withFraction: 0.22, of: .white) ?? self.color
+        NSGradient(starting: top, ending: self.color)?.draw(in: shape, angle: -90)
+        
+        let config = NSImage.SymbolConfiguration(pointSize: 12, weight: .medium).applying(NSImage.SymbolConfiguration(paletteColors: [.white]))
+        guard let image = NSImage(systemSymbolName: self.symbol, accessibilityDescription: nil)?.withSymbolConfiguration(config) else { return }
+        let size = image.size
+        image.draw(in: NSRect(x: (self.bounds.width - size.width) / 2, y: (self.bounds.height - size.height) / 2, width: size.width, height: size.height))
+    }
+}
+
+private final class CombinedBar: NSView {
+    var fraction: Double = 0 { didSet { self.needsDisplay = true } }
+    var color: NSColor = .controlAccentColor
+    
+    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 4) }
+    
+    override func draw(_ dirtyRect: NSRect) {
+        let track = NSRect(x: 0, y: (self.bounds.height - 4) / 2, width: self.bounds.width, height: 4)
+        NSColor.labelColor.withAlphaComponent(0.1).setFill()
+        NSBezierPath(roundedRect: track, xRadius: 2, yRadius: 2).fill()
+        let share = min(max(self.fraction, 0), 1)
+        guard share > 0 else { return }
+        var fill = track
+        fill.size.width = max(4, track.width * share)
+        self.color.setFill()
+        NSBezierPath(roundedRect: fill, xRadius: 2, yRadius: 2).fill()
+    }
+}
+
+/// A line that opens something when clicked: highlights under the pointer and shows a chevron.
+private final class CombinedLink: NSView {
+    private let action: () -> Void
+    private let highlight = CALayer()
+    
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        self.highlight.frame = self.bounds.insetBy(dx: -6, dy: 0)
+        CATransaction.commit()
+    }
+    
+    init(content: NSView, action: @escaping () -> Void) {
+        self.action = action
+        super.init(frame: .zero)
+        self.wantsLayer = true
+        self.highlight.cornerRadius = 5
+        self.highlight.backgroundColor = NSColor.clear.cgColor
+        self.layer?.addSublayer(self.highlight)
+        
+        let chevron = NSImageView()
+        chevron.image = NSImage(systemSymbolName: "chevron.right", accessibilityDescription: "Show details")?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 9, weight: .semibold))
+        chevron.contentTintColor = .tertiaryLabelColor
+        chevron.setContentHuggingPriority(.required, for: .horizontal)
+        
+        let row = NSStackView(views: [content, chevron])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 6
+        row.translatesAutoresizingMaskIntoConstraints = false
+        self.addSubview(row)
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: self.leadingAnchor),
+            row.trailingAnchor.constraint(equalTo: self.trailingAnchor),
+            row.topAnchor.constraint(equalTo: self.topAnchor),
+            row.bottomAnchor.constraint(equalTo: self.bottomAnchor)
+        ])
+        self.toolTip = "Show details"
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        self.trackingAreas.forEach { self.removeTrackingArea($0) }
+        self.addTrackingArea(NSTrackingArea(rect: self.bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self, userInfo: nil))
+    }
+    
+    override func mouseEntered(with event: NSEvent) {
+        self.highlight.backgroundColor = NSColor.labelColor.withAlphaComponent(0.08).cgColor
+    }
+    
+    override func mouseExited(with event: NSEvent) {
+        self.highlight.backgroundColor = NSColor.clear.cgColor
+    }
+    
+    override func mouseDown(with event: NSEvent) {
+        self.action()
+    }
+}
+
+private final class CombinedCard: NSStackView {
+    init() {
+        super.init(frame: .zero)
+        self.orientation = .vertical
+        self.alignment = .width
+        self.spacing = 6
+        self.edgeInsets = NSEdgeInsets(top: 10, left: 12, bottom: 10, right: 12)
+        self.wantsLayer = true
+        self.layer?.cornerRadius = 10
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    override var wantsUpdateLayer: Bool { true }
+    override func updateLayer() {
+        self.layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.06).cgColor
+    }
+}
+
+/// One line of the list layout.
+private final class CombinedRow: NSView {
+    let id: String
+    private let select: (String) -> Void
+    var open: ((String) -> Void)?
+    private let titleField = LabelField("")
+    private let detailField = LabelField("")
+    private let valueField = LabelField("")
+    private var pending: DispatchWorkItem?
+    
+    var isSelected: Bool = false {
+        didSet {
+            self.layer?.backgroundColor = self.isSelected ? NSColor.controlAccentColor.cgColor : NSColor.clear.cgColor
+            self.titleField.textColor = self.isSelected ? .white : .labelColor
+            self.valueField.textColor = self.isSelected ? .white : .secondaryLabelColor
+            self.detailField.textColor = self.isSelected ? NSColor.white.withAlphaComponent(0.8) : .secondaryLabelColor
+        }
+    }
+    
+    init(id: String, title: String, symbol: String, color: NSColor, select: @escaping (String) -> Void) {
+        self.id = id
+        self.select = select
+        super.init(frame: .zero)
+        self.wantsLayer = true
+        self.layer?.cornerRadius = 6
+        
+        let badge = CombinedIcon(symbol: symbol, color: color)
+        
+        self.titleField.stringValue = title
+        self.titleField.font = NSFont.systemFont(ofSize: 13)
+        self.titleField.textColor = .labelColor
+        self.detailField.font = NSFont.systemFont(ofSize: 11)
+        self.detailField.lineBreakMode = .byTruncatingTail
+        self.detailField.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let text = NSStackView(views: [self.titleField, self.detailField])
+        text.orientation = .vertical
+        text.alignment = .leading
+        text.spacing = 0
+        
+        self.valueField.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)
+        self.valueField.textColor = .secondaryLabelColor
+        self.valueField.alignment = .right
+        self.valueField.setContentHuggingPriority(.required, for: .horizontal)
+        self.valueField.setContentCompressionResistancePriority(.required, for: .horizontal)
+        
+        let row = NSStackView(views: [badge, text, NSView(), self.valueField])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 8
+        row.edgeInsets = NSEdgeInsets(top: 0, left: 8, bottom: 0, right: 8)
+        row.translatesAutoresizingMaskIntoConstraints = false
+        self.addSubview(row)
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: self.leadingAnchor),
+            row.trailingAnchor.constraint(equalTo: self.trailingAnchor),
+            row.topAnchor.constraint(equalTo: self.topAnchor),
+            row.bottomAnchor.constraint(equalTo: self.bottomAnchor),
+            self.heightAnchor.constraint(equalToConstant: 36)
+        ])
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    func set(value: String, detail: String) {
+        self.valueField.stringValue = value
+        self.detailField.stringValue = detail
+        self.detailField.isHidden = detail.isEmpty
+    }
+    
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        self.trackingAreas.forEach { self.removeTrackingArea($0) }
+        self.addTrackingArea(NSTrackingArea(rect: self.bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self, userInfo: nil))
+    }
+    
+    // Resting on a line opens it; passing over it on the way to the details does not.
+    override func mouseEntered(with event: NSEvent) {
+        self.pending?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.select(self.id)
+        }
+        self.pending = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: work)
+    }
+    
+    override func mouseExited(with event: NSEvent) {
+        self.pending?.cancel()
+    }
+    
+    // A click on the line that is already open goes one level deeper, to the full popup.
+    override func mouseDown(with event: NSEvent) {
+        self.pending?.cancel()
+        if self.isSelected {
+            self.open?(self.id)
+        } else {
+            self.select(self.id)
+        }
+    }
+}
+
+private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
     fileprivate var keyboardShortcut: [UInt16] = []
     fileprivate var sizeCallback: ((NSSize) -> Void)? = nil
+    /// Asks for a module's full popup, by module name.
+    fileprivate var openDetails: (String) -> Void = { _ in }
     
-    init() {
+    /// Makes a whole card open a module's details, leaving the controls inside it alone.
+    private func link(_ view: NSView, to module: String) {
+        view.gestureRecognizers.forEach { view.removeGestureRecognizer($0) }
+        let click = CombinedClick(target: self, action: #selector(self.cardClicked))
+        click.module = module
+        click.delegate = self
+        click.delaysPrimaryMouseButtonEvents = false
+        view.addGestureRecognizer(click)
+        view.toolTip = "Click for details"
+    }
+    
+    @objc private func cardClicked(_ sender: CombinedClick) {
+        self.openDetails(sender.module)
+    }
+    
+    func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer, shouldAttemptToRecognizeWith event: NSEvent) -> Bool {
+        guard let view = gestureRecognizer.view, let hit = view.hitTest(view.superview?.convert(event.locationInWindow, from: nil) ?? .zero) else { return true }
+        return !(hit is NSControl) || hit is NSTextField
+    }
+    
+    private var summary: [ModuleType: Double] = [:]
+    private var bars: [ModuleType: (bar: CombinedBar, value: NSTextField)] = [:]
+    private var rows: [String: CombinedRow] = [:]
+    private var rowModules: [ModuleType: String] = [:]
+    private var details: [String: NSView] = [:]
+    private var sections: [CombinedSection_p] = []
+    private let detail: NSStackView = NSStackView()
+    
+    private let listWidth: CGFloat = 216
+    private let gap: CGFloat = 8
+    
+    private var selected: String {
+        get { Store.shared.string(key: "CombinedModules_selected", defaultValue: "") }
+        set { Store.shared.set(key: "CombinedModules_selected", value: newValue) }
+    }
+    
+    init(summary: [ModuleType: Double]) {
         self.keyboardShortcut = Store.shared.array(key: "CombinedModules_popup_keyboardShortcut", defaultValue: []) as? [UInt16] ?? []
+        self.summary = summary
         
         super.init(frame: NSRect(x: 0, y: 0, width: Constants.Popup.width, height: 0))
         
         self.orientation = .vertical
         self.distribution = .fill
         self.alignment = .width
-        self.spacing = Constants.Popup.spacing*3
+        
+        self.detail.orientation = .vertical
+        self.detail.alignment = .width
+        self.detail.spacing = 0
         
         self.reinit()
         
         NotificationCenter.default.addObserver(self, selector: #selector(self.reinit), name: .toggleModule, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(self.reinit), name: .combinedLayout, object: nil)
     }
     
     required init?(coder: NSCoder) {
@@ -460,34 +864,228 @@ private class Popup: NSStackView, Popup_p {
     }
     
     deinit {
-        NotificationCenter.default.removeObserver(self, name: .toggleOneView, object: nil)
+        NotificationCenter.default.removeObserver(self)
     }
     
     fileprivate func settings() -> NSView? { return nil }
-    fileprivate func appear() {}
+    fileprivate func appear() {
+        self.refreshValues()
+        self.remeasure()
+    }
     fileprivate func disappear() {}
     fileprivate func setKeyboardShortcut(_ binding: [UInt16]) {
         self.keyboardShortcut = binding
         Store.shared.set(key: "CombinedModules_popup_keyboardShortcut", value: binding)
     }
     
+    /// Follows content whose height changed, such as a status line that now needs two lines.
+    private func remeasure() {
+        self.layoutSubtreeIfNeeded()
+        let height = self.fittingSize.height
+        guard height > 0, abs(height - self.frame.height) > 0.5 else { return }
+        self.setFrameSize(NSSize(width: self.frame.width, height: height))
+        self.sizeCallback?(self.frame.size)
+    }
+    
+    fileprivate func setSummary(_ module: ModuleType, _ value: Double?) {
+        self.summary[module] = value
+        guard self.window?.isVisible ?? false else { return }
+        self.showSummary(module)
+    }
+    
+    private func percent(_ module: ModuleType) -> String {
+        self.summary[module].map { "\(Int(($0 * 100).rounded()))%" } ?? ""
+    }
+    
+    private func showSummary(_ module: ModuleType) {
+        if let row = self.bars[module] {
+            row.bar.color = combinedLevelColor(module, self.summary[module] ?? 0)
+            row.bar.fraction = self.summary[module] ?? 0
+            row.value.stringValue = self.percent(module)
+        }
+        if let id = self.rowModules[module] {
+            self.rows[id]?.set(value: self.percent(module), detail: "")
+        }
+    }
+    
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        self.refreshValues()
+    }
+    
+    private func refreshValues() {
+        self.summary.keys.forEach { self.showSummary($0) }
+        self.sections.forEach { self.showSection($0) }
+    }
+    
+    private func showSection(_ section: CombinedSection_p) {
+        self.rows["section:\(section.sectionTitle)"]?.set(value: section.sectionValue, detail: section.sectionDetail)
+    }
+    
     @objc private func reinit() {
         self.subviews.forEach({ $0.removeFromSuperview() })
+        self.detail.subviews.forEach({ $0.removeFromSuperview() })
+        self.sections.forEach { $0.sectionChanged = nil }
+        self.bars = [:]
+        self.rows = [:]
+        self.rowModules = [:]
+        self.details = [:]
         
-        let availableModules = modules.filter({ $0.enabled && $0.portal != nil })
-        var modulesHeight: CGFloat = 0
-        availableModules.forEach { (m: Module) in
-            if let p = m.portal {
-                modulesHeight += p.height
-                self.addArrangedSubview(p)
-                p.widthAnchor.constraint(equalTo: self.widthAnchor).isActive = true
+        let layout = CombinedLayout.current
+        let enabled = modules.filter({ $0.enabled })
+        let withPortal = enabled.filter({ $0.portal != nil })
+        self.sections = enabled.flatMap({ $0.combinedSections })
+        self.sections.forEach { section in
+            section.showsDetail = layout == .list
+            section.sectionChanged = { [weak self, weak section] in
+                guard let self, let section, self.window?.isVisible ?? false else { return }
+                self.showSection(section)
+                self.remeasure()
             }
         }
         
-        let h = modulesHeight + (CGFloat(availableModules.count-1)*self.spacing)
-        if h > 0 {
-            self.setFrameSize(NSSize(width: self.frame.width, height: h))
+        var width = Constants.Popup.width
+        switch layout {
+        case .classic:
+            self.spacing = Constants.Popup.spacing*3
+            self.sections.forEach { self.add($0) }
+            withPortal.forEach { m in
+                if let p = m.portal { self.add(p) }
+            }
+        case .cards:
+            self.spacing = 8
+            self.sections.forEach { section in
+                self.add(section)
+                // Fans has its own controls; temperature opens the full sensor list.
+                if section.sectionTitle != "Fans" {
+                    self.link(section, to: ModuleType.sensors.stringValue)
+                }
+            }
+            let usage = enabled.filter({ $0.config.hasSummary })
+            if !usage.isEmpty {
+                self.add(self.usageCard(usage))
+            }
+            // Modules with no single percentage (network) keep their own section.
+            withPortal.filter({ !$0.config.hasSummary && $0.moduleType != .sensors }).forEach { m in
+                guard let p = m.portal else { return }
+                let card = CombinedCard()
+                card.edgeInsets = NSEdgeInsets(top: 6, left: 6, bottom: 6, right: 6)
+                card.addArrangedSubview(p)
+                self.add(card)
+                self.link(card, to: m.name)
+            }
+        case .list:
+            self.spacing = 0
+            width = Constants.Popup.width + self.gap + self.listWidth
+            self.add(self.listColumns(withPortal))
+        }
+        
+        self.setFrameSize(NSSize(width: width, height: max(self.frame.height, 10)))
+        self.layoutSubtreeIfNeeded()
+        let height = self.fittingSize.height
+        if height > 0 {
+            self.setFrameSize(NSSize(width: width, height: height))
             self.sizeCallback?(self.frame.size)
         }
+        self.refreshValues()
+    }
+    
+    private func add(_ view: NSView) {
+        self.addArrangedSubview(view)
+        view.widthAnchor.constraint(equalTo: self.widthAnchor).isActive = true
+    }
+    
+    private func usageCard(_ list: [Module]) -> NSView {
+        let card = CombinedCard()
+        let title = LabelField("Usage")
+        title.font = NSFont.systemFont(ofSize: 11, weight: .semibold)
+        title.textColor = .secondaryLabelColor
+        let header = NSStackView(views: [title, NSView()])
+        header.orientation = .horizontal
+        card.addArrangedSubview(header)
+        card.setCustomSpacing(8, after: header)
+        list.forEach { m in
+            let name = LabelField(localizedString(m.name), size: 13)
+            name.textColor = .secondaryLabelColor
+            name.widthAnchor.constraint(equalToConstant: 54).isActive = true
+            let bar = CombinedBar()
+            bar.setContentHuggingPriority(.defaultLow, for: .horizontal)
+            let value = LabelField("")
+            value.alignment = .right
+            value.textColor = .labelColor
+            value.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)
+            value.widthAnchor.constraint(equalToConstant: 44).isActive = true
+            let row = NSStackView(views: [name, bar, value])
+            row.orientation = .horizontal
+            row.alignment = .centerY
+            row.spacing = 8
+            row.heightAnchor.constraint(equalToConstant: 22).isActive = true
+            let module = m.name
+            card.addArrangedSubview(CombinedLink(content: row) { [weak self] in self?.openDetails(module) })
+            self.bars[m.moduleType] = (bar, value)
+        }
+        return card
+    }
+    
+    private func listColumns(_ list: [Module]) -> NSView {
+        let column = NSStackView()
+        column.orientation = .vertical
+        column.alignment = .width
+        column.spacing = 2
+        
+        let select: (String) -> Void = { [weak self] id in self?.select(id) }
+        self.sections.forEach { section in
+            let id = "section:\(section.sectionTitle)"
+            let fans = section.sectionTitle == "Fans"
+            let row = CombinedRow(id: id, title: localizedString(section.sectionTitle), symbol: fans ? "fan.fill" : "thermometer.medium",
+                                  color: fans ? .systemCyan : .systemRed, select: select)
+            row.open = { [weak self] _ in self?.openDetails(ModuleType.sensors.stringValue) }
+            column.addArrangedSubview(row)
+            self.rows[id] = row
+            self.details[id] = section
+        }
+        list.forEach { m in
+            guard let portal = m.portal else { return }
+            let row = CombinedRow(id: m.name, title: localizedString(m.name), symbol: combinedSymbol(m.moduleType),
+                                  color: combinedColor(m.moduleType), select: select)
+            row.set(value: self.percent(m.moduleType), detail: "")
+            row.open = { [weak self] id in self?.openDetails(id) }
+            column.addArrangedSubview(row)
+            self.rows[m.name] = row
+            self.rowModules[m.moduleType] = m.name
+            let card = CombinedCard()
+            card.edgeInsets = NSEdgeInsets(top: 6, left: 6, bottom: 6, right: 6)
+            card.addArrangedSubview(portal)
+            self.details[m.name] = card
+        }
+        
+        // Tall enough for the tallest details, so the popup keeps one size whatever is selected.
+        let tallest = self.details.values.map({ $0.fittingSize.height }).max() ?? 0
+        let listHeight = CGFloat(column.arrangedSubviews.count) * 38 - 2
+        let height = max(tallest + 16, listHeight)
+        
+        column.widthAnchor.constraint(equalToConstant: self.listWidth).isActive = true
+        self.detail.widthAnchor.constraint(equalToConstant: Constants.Popup.width).isActive = true
+        self.detail.heightAnchor.constraint(equalToConstant: height).isActive = true
+        
+        let columns = NSStackView(views: [self.detail, column])
+        columns.orientation = .horizontal
+        columns.alignment = .top
+        columns.spacing = self.gap
+        
+        let wanted = self.selected
+        self.select(self.details[wanted] != nil ? wanted : (self.sections.first.map({ "section:\($0.sectionTitle)" }) ?? list.first?.name ?? ""))
+        return columns
+    }
+    
+    private func select(_ id: String) {
+        guard let view = self.details[id] else { return }
+        self.selected = id
+        self.rows.forEach { $0.value.isSelected = $0.key == id }
+        guard view.superview !== self.detail else { return }
+        self.detail.subviews.forEach({ $0.removeFromSuperview() })
+        self.detail.addArrangedSubview(view)
+        view.widthAnchor.constraint(equalTo: self.detail.widthAnchor).isActive = true
+        self.detail.addArrangedSubview(NSView())
     }
 }

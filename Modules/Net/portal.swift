@@ -74,7 +74,7 @@ public class Portal: PortalWrapper {
             let view = NSStackView()
             
             view.orientation = .horizontal
-            view.distribution = .fillEqually
+            view.distribution = .fill
             view.spacing = Constants.Popup.spacing*2
             
             let chart: NSView = self.chartView()
@@ -82,6 +82,8 @@ public class Portal: PortalWrapper {
             
             view.addArrangedSubview(details)
             view.addArrangedSubview(chart)
+            // A fixed share for the chart: the numbers have their reserved room, the chart never collapses.
+            chart.widthAnchor.constraint(equalTo: view.widthAnchor, multiplier: 0.38).isActive = true
             
             return view
         }
@@ -115,6 +117,9 @@ public class Portal: PortalWrapper {
         self.chart = chart
         
         view.addArrangedSubview(chart)
+        // The chart gives way first, so the numbers beside it never push the section wider.
+        view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        view.setHuggingPriority(.defaultLow, for: .horizontal)
         
         return view
     }
@@ -125,8 +130,8 @@ public class Portal: PortalWrapper {
         view.distribution = .fillEqually
         view.spacing = Constants.Popup.spacing*2
         
-        (_, self.uploadField) = portalWithColorRow(view, color: self.uploadColor, title: "\(localizedString("Uploading")):")
-        (_, self.downloadField) = portalWithColorRow(view, color: self.downloadColor, title: "\(localizedString("Downloading")):")
+        (_, self.uploadField) = portalWithColorRow(view, color: self.uploadColor, title: "\(localizedString("Uploading")):", reserve: "999.9 MB/s")
+        (_, self.downloadField) = portalWithColorRow(view, color: self.downloadColor, title: "\(localizedString("Downloading")):", reserve: "999.9 MB/s")
         
         return view
     }

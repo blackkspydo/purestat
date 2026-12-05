@@ -30,6 +30,26 @@ public final class PopupCache<T> {
     }
 }
 
+/// How the Liquid Glass behind popups looks. One setting for every popup that uses glass.
+public enum GlassAppearance {
+    public static let changed = Notification.Name("glassAppearanceChanged")
+    public static let styles: [KeyValue_t] = [
+        KeyValue_t(key: "regular", value: "Regular"),
+        KeyValue_t(key: "clear", value: "Clear")
+    ]
+    
+    /// "regular" is frosted and readable, "clear" lets much more of the background through.
+    public static var style: String {
+        get { Store.shared.string(key: "Glass_style", defaultValue: "regular") }
+        set { Store.shared.set(key: "Glass_style", value: newValue) }
+    }
+    /// 0...100: how strongly the glass is tinted towards the window colour. 0 is bare glass.
+    public static var tint: Int {
+        get { min(max(Store.shared.int(key: "Glass_tint", defaultValue: 0), 0), 100) }
+        set { Store.shared.set(key: "Glass_tint", value: min(max(newValue, 0), 100)) }
+    }
+}
+
 public protocol Popup_p: NSView {
     var keyboardShortcut: [UInt16] { get }
     var sizeCallback: ((NSSize) -> Void)? { get set }
@@ -131,6 +151,8 @@ public class PopupWindow: NSPanel, NSWindowDelegate {
         }
     }
     internal var openedBy: widget_t? = nil
+    /// Set by a popup that opens other popups beside itself and decides for itself when to close.
+    public var staysOpenBesidePopups: Bool = false
     
     public init(title: String, module: ModuleType, view: Popup_p?, visibilityCallback: @escaping (_ state: Bool) -> Void) {
         self.viewController = PopupViewController(module: module)
@@ -168,6 +190,11 @@ public class PopupWindow: NSPanel, NSWindowDelegate {
         self.delegate = self
     }
     
+    /// Popover material and the standard headline size, for popups laid out as cards.
+    public func useSystemStyle() {
+        self.viewController.useSystemStyle()
+    }
+    
     public func show(at origin: NSPoint) {
         self.setFrameOrigin(origin)
         self.locked = false
@@ -180,6 +207,7 @@ public class PopupWindow: NSPanel, NSWindowDelegate {
     }
     
     public func windowDidResignKey(_ notification: Notification) {
+        guard !self.staysOpenBesidePopups else { return }
         self.dismissIfUnlocked()
     }
     
@@ -237,6 +265,10 @@ internal class PopupViewController: NSViewController {
     fileprivate func setCloseButton(_ state: Bool) {
         self.popup.setCloseButton(state)
     }
+    
+    fileprivate func useSystemStyle() {
+        self.popup.useSystemStyle()
+    }
 }
 
 internal class PopupView: NSView {
@@ -253,6 +285,7 @@ internal class PopupView: NSView {
     }
     private var windowHeight: CGFloat?
     private var containerHeight: CGFloat?
+    private var glass: NSView?
     
     init(frame: NSRect, module: ModuleType) {
         self.header = HeaderView(frame: NSRect(
@@ -328,6 +361,7 @@ internal class PopupView: NSView {
         self.foreground.setFrameSize(size)
         self.background.setFrameSize(size)
         self.resizeBody(size, scrollVisible: isScrollVisible)
+        self.header.setWidth(size.width)
         self.header.setFrameOrigin(NSPoint(x: 0, y: size.height - Constants.Popup.headerHeight))
         
         if let view = view {
@@ -340,6 +374,36 @@ internal class PopupView: NSView {
     
     fileprivate func setTitle(_ newTitle: String) {
         self.header.setTitle(newTitle)
+    }
+    
+    @objc private func applyGlassAppearance() {
+        guard #available(macOS 26.0, *), let glass = self.glass as? NSGlassEffectView else { return }
+        glass.style = GlassAppearance.style == "clear" ? .clear : .regular
+        let strength = CGFloat(GlassAppearance.tint) / 100
+        glass.tintColor = strength <= 0 ? nil : NSColor(name: nil) { appearance in
+            let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            return (dark ? NSColor.black : NSColor.white).withAlphaComponent(strength)
+        }
+    }
+    
+    /// Liquid Glass behind the whole popup on macOS 26 and later, the popover material before that.
+    /// Only the backdrop is glass: the cards inside are content and keep plain fills.
+    fileprivate func useSystemStyle() {
+        self.header.useHeadline()
+        if #available(macOS 26.0, *) {
+            guard self.glass == nil else { return }
+            let glass = NSGlassEffectView(frame: self.bounds)
+            glass.style = .regular
+            glass.cornerRadius = 16
+            glass.autoresizingMask = [.width, .height]
+            self.addSubview(glass, positioned: .below, relativeTo: self.foreground)
+            self.foreground.isHidden = true
+            self.glass = glass
+            self.applyGlassAppearance()
+            NotificationCenter.default.addObserver(self, selector: #selector(self.applyGlassAppearance), name: GlassAppearance.changed, object: nil)
+        } else {
+            self.foreground.material = .popover
+        }
     }
     
     fileprivate func setCloseButton(_ state: Bool) {
@@ -389,6 +453,7 @@ internal class PopupView: NSView {
         self.foreground.setFrameSize(windowSize)
         self.background.setFrameSize(windowSize)
         self.resizeBody(windowSize, scrollVisible: isScrollVisible)
+        self.header.setWidth(windowSize.width)
         self.header.setFrameOrigin(NSPoint(
             x: self.header.frame.origin.x,
             y: self.body.frame.height + (Constants.Popup.margins*2)
@@ -422,6 +487,16 @@ internal class HeaderView: NSStackView {
     
     private var title: String = ""
     private var isCloseAction: Bool = false
+    private var titleWidth: NSLayoutConstraint?
+    private var sideWidth: CGFloat = 0
+    
+    /// Follows a popup whose content is wider or narrower than the standard one.
+    fileprivate func setWidth(_ width: CGFloat) {
+        guard width != self.frame.width else { return }
+        self.setFrameSize(NSSize(width: width, height: self.frame.height))
+        self.titleWidth?.constant = width - self.sideWidth
+    }
+    
     private let activityMonitor: URL?
     private let calendar: URL?
     private var module: ModuleType
@@ -481,11 +556,10 @@ internal class HeaderView: NSStackView {
         self.addArrangedSubview(title)
         self.addArrangedSubview(settings)
         
-        NSLayoutConstraint.activate([
-            title.widthAnchor.constraint(
-                equalToConstant: self.frame.width - activity.intrinsicContentSize.width - settings.intrinsicContentSize.width
-            )
-        ])
+        self.sideWidth = activity.intrinsicContentSize.width + settings.intrinsicContentSize.width
+        let titleWidth = title.widthAnchor.constraint(equalToConstant: self.frame.width - self.sideWidth)
+        titleWidth.isActive = true
+        self.titleWidth = titleWidth
     }
     
     required init?(coder: NSCoder) {
@@ -515,6 +589,10 @@ internal class HeaderView: NSStackView {
     
     override func mouseUp(with event: NSEvent) {
         self.dragStart = nil
+    }
+    
+    fileprivate func useHeadline() {
+        self.titleView?.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
     }
     
     fileprivate func setTitle(_ newTitle: String) {

@@ -88,6 +88,8 @@ open class Module {
     public var menuBar: MenuBar
     public var window: Window? = nil
     public let portal: Portal_p?
+    /// Extra sections this module puts at the top of the combined popup.
+    open var combinedSections: [CombinedSection_p] { [] }
     
     public var name: String { self.config.name }
     public var combinedPosition: Int {
