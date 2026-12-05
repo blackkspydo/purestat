@@ -1,21 +1,21 @@
 #!/bin/bash
 set -eu
 
-BUNDLE_ID="eu.exelban.Stats"
+BUNDLE_ID="com.blackkspydo.purestat"
 KEYCHAIN_SERVICE="${BUNDLE_ID}.remote"
 AUTH_HOST="https://oauth.system-stats.com"
 API_HOST="https://api.system-stats.com"
 APP_HOST="https://app.system-stats.com"
 CLIENT_ID="stats"
 REPO="exelban/stats"
-AGENT_LABEL="eu.exelban.Stats"
+AGENT_LABEL="com.blackkspydo.purestat"
 UID_NUM="$(id -u)"
 
 VERSION="latest"
 ENABLE_CONTROL="false"
 ENABLE_UPDATE="false"
 REAUTH=0
-APP_DST="/Applications/Stats.app"
+APP_DST="/Applications/PureStats.app"
 CUSTOM_APP_DST=0
 
 usage() {
@@ -26,7 +26,7 @@ usage() {
     echo ""
     echo "Options:"
     echo "  -v, --version TAG    Install a specific release tag (default: latest)"
-    echo "  -a, --app PATH       Target location of Stats.app (default: /Applications/Stats.app)"
+    echo "  -a, --app PATH       Target location of PureStats.app (default: /Applications/PureStats.app)"
     echo "  -c, --control        Allow remote control commands"
     echo "  -u, --update         Allow remote update trigger"
     echo "  -r, --reauth         Force a fresh login even if tokens already exist"
@@ -87,8 +87,8 @@ trap 'INSTALL_EXIT_STATUS=$?; cleanup; exit "$INSTALL_EXIT_STATUS"' EXIT
 
 if [[ -d "$APP_DST" ]]; then
     APP="$APP_DST"
-elif [[ "$CUSTOM_APP_DST" -eq 0 && -d "$HOME/Applications/Stats.app" ]]; then
-    APP="$HOME/Applications/Stats.app"
+elif [[ "$CUSTOM_APP_DST" -eq 0 && -d "$HOME/Applications/PureStats.app" ]]; then
+    APP="$HOME/Applications/PureStats.app"
 else
     if [[ "$VERSION" == "latest" ]]; then
         URL="https://github.com/$REPO/releases/latest/download/Stats.dmg"
@@ -112,7 +112,7 @@ else
             INSTALL_CMD=(sudo)
         elif [[ "$CUSTOM_APP_DST" -eq 0 ]]; then
             DEST="$HOME/Applications"
-            APP_DST="$DEST/Stats.app"
+            APP_DST="$DEST/PureStats.app"
             echo "Installing to $DEST (no admin privileges)..."
         else
             echo "Cannot write to $DEST without admin privileges."
@@ -121,9 +121,9 @@ else
     fi
     "${INSTALL_CMD[@]}" /bin/mkdir -p "$DEST"
     if command -v ditto >/dev/null 2>&1; then
-        "${INSTALL_CMD[@]}" ditto "$MOUNT/Stats.app" "$APP_DST"
+        "${INSTALL_CMD[@]}" ditto "$MOUNT/PureStats.app" "$APP_DST"
     else
-        "${INSTALL_CMD[@]}" cp -Rf "$MOUNT/Stats.app" "$APP_DST"
+        "${INSTALL_CMD[@]}" cp -Rf "$MOUNT/PureStats.app" "$APP_DST"
     fi
     /usr/bin/hdiutil detach "$MOUNT" >/dev/null 2>&1
     MOUNT=""
@@ -132,7 +132,7 @@ else
     echo "Installed Stats to $APP"
 fi
 
-BIN="$APP/Contents/MacOS/Stats"
+BIN="$APP/Contents/MacOS/PureStats"
 if [[ ! -x "$BIN" ]]; then
     echo "Stats executable not found at $BIN"
     exit 1

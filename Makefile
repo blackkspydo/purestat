@@ -1,5 +1,5 @@
 APP = Stats
-BUNDLE_ID = eu.exelban.$(APP)
+BUNDLE_ID = com.blackkspydo.$(APP)
 
 BUILD_PATH = $(PWD)/build
 APP_PATH = "$(BUILD_PATH)/$(APP).app"
@@ -93,8 +93,8 @@ prepare-dmg:
 	    --window-pos 200 120 \
 	    --window-size 500 320 \
 	    --icon-size 80 \
-	    --icon "Stats.app" 125 175 \
-	    --hide-extension "Stats.app" \
+	    --icon "PureStats.app" 125 175 \
+	    --hide-extension "PureStats.app" \
 	    --app-drop-link 375 175 \
 	    --no-internet-enable \
 	    $(PWD)/$(APP).dmg \

@@ -19,7 +19,7 @@ public extension NSToolbarItem.Identifier {
 
 class SettingsWindow: NSWindow, NSWindowDelegate, NSToolbarDelegate {
     private static let size: CGSize = CGSize(width: 720, height: 480)
-    private static let frameAutosaveName = "eu.exelban.Stats.Settings.WindowFrame"
+    private static let frameAutosaveName = "com.blackkspydo.purestat.Settings.WindowFrame"
     
     internal var onClose: (() -> Void)?
     
@@ -65,7 +65,7 @@ class SettingsWindow: NSWindow, NSWindowDelegate, NSToolbarDelegate {
         
         contentItem.minimumThickness = 540
         
-        let newToolbar = NSToolbar(identifier: "eu.exelban.Stats.Settings.Toolbar")
+        let newToolbar = NSToolbar(identifier: "com.blackkspydo.purestat.Settings.Toolbar")
         newToolbar.allowsUserCustomization = false
         newToolbar.autosavesConfiguration = true
         newToolbar.displayMode = .default

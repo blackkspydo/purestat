@@ -3,25 +3,25 @@
 <plist version="1.0">
 <dict>
 	<key>Label</key>
-	<string>eu.exelban.Stats.SMC.Helper</string>
+	<string>com.blackkspydo.purestat.SMC.Helper</string>
 	<key>BundleProgram</key>
-	<string>Contents/Library/LaunchServices/eu.exelban.Stats.SMC.Helper</string>
+	<string>Contents/Library/LaunchServices/com.blackkspydo.purestat.SMC.Helper</string>
 	<key>MachServices</key>
 	<dict>
-		<key>eu.exelban.Stats.SMC.Helper</key>
+		<key>com.blackkspydo.purestat.SMC.Helper</key>
 		<true/>
 	</dict>
 	<key>KeepAlive</key>
 	<dict>
 		<key>PathState</key>
 		<dict>
-			<key>/var/run/eu.exelban.Stats.SMC.Helper.holding</key>
+			<key>/var/run/com.blackkspydo.purestat.SMC.Helper.holding</key>
 			<true/>
 		</dict>
 	</dict>
 	<key>AssociatedBundleIdentifiers</key>
 	<array>
-		<string>eu.exelban.Stats</string>
+		<string>com.blackkspydo.purestat</string>
 	</array>
 </dict>
 </plist>

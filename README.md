@@ -73,7 +73,7 @@ Do not run PureStats' fan control alongside another fan controller such as TG Pr
 - **No update checks.** The built-in updater is switched off, because it pointed at the original project's releases.
 - **Public IP lookup.** The Network module reads your public address from `ip.mac-stats.com`, a service run by the original project's author. Block that host if you don't want the request made; the Public IP row will then stay empty.
 - **No telemetry.** The app does not collect analytics.
-- **Bundle name.** The app still builds as `Stats.app` and keeps the original bundle identifiers for now.
+- **Bundle name.** The app builds as `PureStats.app` with the bundle identifier `com.blackkspydo.purestat`. It does not share settings or its fan helper with the original Stats.
 
 ## Tests
 

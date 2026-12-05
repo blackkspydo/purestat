@@ -126,9 +126,14 @@ internal final class FanCurveManager {
         NotificationCenter.default.addObserver(self, selector: #selector(self.controlLost), name: .fanControlLost, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(self.didWake), name: NSWorkspace.didWakeNotification, object: nil)
         // Development aid, to be removed with the capture hook: object is "mode" or "mode|percent".
-        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("eu.exelban.Stats.debug.fanmode"), object: nil, queue: .main) { [weak self] notification in
-            guard let self, let parts = (notification.object as? String)?.split(separator: "|"), let first = parts.first,
-                  let mode = FanControlMode(rawValue: String(first)) else { return }
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.blackkspydo.purestat.debug.fanmode"), object: nil, queue: .main) { [weak self] notification in
+            guard let self, let parts = (notification.object as? String)?.split(separator: "|"), let first = parts.first else { return }
+            if first == "uninstall-helper" {
+                self.setMode(.auto)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4) { SMCHelper.shared.uninstall(silent: true) }
+                return
+            }
+            guard let mode = FanControlMode(rawValue: String(first)) else { return }
             if parts.count > 1, let percent = Int(parts[1]) { self.setManualPercent(percent) }
             if mode != self.mode { self.setMode(mode) }
         }

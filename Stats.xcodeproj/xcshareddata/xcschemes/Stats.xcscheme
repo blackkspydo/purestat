@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "9A1410F4229E721100D29793"
-               BuildableName = "Stats.app"
+               BuildableName = "PureStats.app"
                BlueprintName = "Stats"
                ReferencedContainer = "container:Stats.xcodeproj">
             </BuildableReference>
@@ -29,7 +29,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "5CFE492629264DF1000F2856"
-               BuildableName = "eu.exelban.Stats.SMC.Helper"
+               BuildableName = "com.blackkspydo.purestat.SMC.Helper"
                BlueprintName = "Helper"
                ReferencedContainer = "container:Stats.xcodeproj">
             </BuildableReference>
@@ -45,7 +45,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "9A1410F4229E721100D29793"
-            BuildableName = "Stats.app"
+            BuildableName = "PureStats.app"
             BlueprintName = "Stats"
             ReferencedContainer = "container:Stats.xcodeproj">
          </BuildableReference>
@@ -78,7 +78,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "9A1410F4229E721100D29793"
-            BuildableName = "Stats.app"
+            BuildableName = "PureStats.app"
             BlueprintName = "Stats"
             ReferencedContainer = "container:Stats.xcodeproj">
          </BuildableReference>
@@ -125,7 +125,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "9A1410F4229E721100D29793"
-            BuildableName = "Stats.app"
+            BuildableName = "PureStats.app"
             BlueprintName = "Stats"
             ReferencedContainer = "container:Stats.xcodeproj">
          </BuildableReference>

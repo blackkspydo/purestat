@@ -149,7 +149,7 @@ public class Network: Module {
     private var processReader: ProcessReader? = nil
     private var connectivityReader: ConnectivityReader? = nil
     
-    private let ipUpdater = NSBackgroundActivityScheduler(identifier: "eu.exelban.Stats.Network.IP")
+    private let ipUpdater = NSBackgroundActivityScheduler(identifier: "com.blackkspydo.purestat.Network.IP")
     
     private var widgetActivationThresholdState: Bool {
         Store.shared.bool(key: "\(self.config.name)_widgetActivationThresholdState", defaultValue: false)

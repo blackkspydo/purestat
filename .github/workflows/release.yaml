@@ -41,7 +41,7 @@ jobs:
       - name: Export
         run: |
           xcodebuild -exportArchive -exportOptionsPlist exportOptions.plist -archivePath build/Stats.xcarchive -exportPath build
-          ditto -c -k --keepParent build/Stats.app build/Stats.zip
+          ditto -c -k --keepParent build/PureStats.app build/Stats.zip
 
       - name: Notarize
         if: inputs.dry_run != true
@@ -54,19 +54,19 @@ jobs:
 
       - name: Staple
         if: inputs.dry_run != true
-        run: xcrun stapler staple build/Stats.app
+        run: xcrun stapler staple build/PureStats.app
 
       - name: Verify signatures
         run: |
-          codesign --verify --strict "build/Stats.app/Contents/PlugIns/WidgetsExtension.appex"
-          app=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" build/Stats.app/Contents/Info.plist)
-          widget=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "build/Stats.app/Contents/PlugIns/WidgetsExtension.appex/Contents/Info.plist")
+          codesign --verify --strict "build/PureStats.app/Contents/PlugIns/WidgetsExtension.appex"
+          app=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" build/PureStats.app/Contents/Info.plist)
+          widget=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "build/PureStats.app/Contents/PlugIns/WidgetsExtension.appex/Contents/Info.plist")
           echo "app: $app, widget: $widget"
           [ "$app" = "$widget" ] || { echo "ERROR: widget version does not match app version"; exit 1; }
 
       - name: Verify gatekeeper
         if: inputs.dry_run != true
-        run: spctl -a -t exec -vvv build/Stats.app
+        run: spctl -a -t exec -vvv build/PureStats.app
 
       - name: DMG
         run: |
@@ -77,11 +77,11 @@ jobs:
             --window-pos 200 120 \
             --window-size 500 320 \
             --icon-size 80 \
-            --icon "Stats.app" 125 175 \
-            --hide-extension "Stats.app" \
+            --icon "PureStats.app" 125 175 \
+            --hide-extension "PureStats.app" \
             --app-drop-link 375 175 \
             --no-internet-enable \
-            build/Stats.dmg build/Stats.app
+            build/Stats.dmg build/PureStats.app
           rm -rf ./create-dmg
 
       - name: Upload DMG

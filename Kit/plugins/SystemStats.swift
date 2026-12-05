@@ -1170,7 +1170,7 @@ class MQTTManager: NSObject {
     private let log: NextLog
     private var packetIdentifier: UInt16 = 1
     
-    private let stateQueue = DispatchQueue(label: "eu.exelban.Stats.Remote.MQTT")
+    private let stateQueue = DispatchQueue(label: "com.blackkspydo.purestat.Remote.MQTT")
     private static let stateQueueKey = DispatchSpecificKey<Void>()
     
     private lazy var metrics = RemoteMetricBatch(
@@ -1665,7 +1665,7 @@ private protocol LoginKeychainAccess {
 }
 
 enum RemoteKeychain {
-    private static let service = (Bundle.main.bundleIdentifier ?? "eu.exelban.Stats") + ".remote"
+    private static let service = (Bundle.main.bundleIdentifier ?? "com.blackkspydo.purestat") + ".remote"
     private static let account = "credentials"
     
     private static let access: LoginKeychainAccess.Type = RemoteKeychain.self

@@ -86,9 +86,9 @@ private let powerMessageSystemHasPoweredOn: UInt32 = 0xE0000300
 class Helper: NSObject, NSXPCListenerDelegate, HelperProtocol {
     private let listener: NSXPCListener
     /// Every fan read, write and decision happens on this one queue, in order.
-    private let smcQueue = DispatchQueue(label: "eu.exelban.Stats.SMC.Helper.smcQueue")
+    private let smcQueue = DispatchQueue(label: "com.blackkspydo.purestat.SMC.Helper.smcQueue")
     
-    static let allowedClientIdentifier = "eu.exelban.Stats"
+    static let allowedClientIdentifier = "com.blackkspydo.purestat"
     
     private let connectionState = HelperConnectionState()
     private var shouldQuitCheckInterval = 1.0
@@ -98,7 +98,7 @@ class Helper: NSObject, NSXPCListenerDelegate, HelperProtocol {
     /// Lists the fans this helper is responsible for, and exists only while there are any.
     /// If the process dies, launchd restarts it (KeepAlive/PathState in the launchd plist)
     /// and the new process hands exactly those fans back.
-    private let holdingMarker = "/var/run/eu.exelban.Stats.SMC.Helper.holding"
+    private let holdingMarker = "/var/run/com.blackkspydo.purestat.SMC.Helper.holding"
     
     private var timer: DispatchSourceTimer?
     private var timerRunning = false
@@ -108,7 +108,7 @@ class Helper: NSObject, NSXPCListenerDelegate, HelperProtocol {
     fileprivate var rootPowerPort: io_connect_t = 0
     
     override init() {
-        self.listener = NSXPCListener(machServiceName: "eu.exelban.Stats.SMC.Helper")
+        self.listener = NSXPCListener(machServiceName: "com.blackkspydo.purestat.SMC.Helper")
         super.init()
         self.listener.delegate = self
     }
@@ -309,7 +309,7 @@ class Helper: NSObject, NSXPCListenerDelegate, HelperProtocol {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
         process.qualityOfService = QualityOfService.userInitiated
-        process.arguments = ["unload", "/Library/LaunchDaemons/eu.exelban.Stats.SMC.Helper.plist"]
+        process.arguments = ["unload", "/Library/LaunchDaemons/com.blackkspydo.purestat.SMC.Helper.plist"]
         do {
             try process.run()
             process.waitUntilExit()
@@ -323,14 +323,14 @@ class Helper: NSObject, NSXPCListenerDelegate, HelperProtocol {
         }
         
         do {
-            try FileManager.default.removeItem(at: URL(fileURLWithPath: "/Library/LaunchDaemons/eu.exelban.Stats.SMC.Helper.plist"))
+            try FileManager.default.removeItem(at: URL(fileURLWithPath: "/Library/LaunchDaemons/com.blackkspydo.purestat.SMC.Helper.plist"))
         } catch let err {
             NSLog("plist deletion: \(err)")
         }
         NSLog("property list deleted")
         
         do {
-            try FileManager.default.removeItem(at: URL(fileURLWithPath: "/Library/PrivilegedHelperTools/eu.exelban.Stats.SMC.Helper"))
+            try FileManager.default.removeItem(at: URL(fileURLWithPath: "/Library/PrivilegedHelperTools/com.blackkspydo.purestat.SMC.Helper"))
         } catch let err {
             NSLog("helper deletion: \(err)")
         }
@@ -416,7 +416,7 @@ extension Helper {
     func uninstall() {
         self.smcQueue.sync { _ = self.controller.shutdown() }
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/Library/PrivilegedHelperTools/eu.exelban.Stats.SMC.Helper")
+        process.executableURL = URL(fileURLWithPath: "/Library/PrivilegedHelperTools/com.blackkspydo.purestat.SMC.Helper")
         process.qualityOfService = QualityOfService.userInitiated
         process.arguments = ["uninstall", String(getpid())]
         do {

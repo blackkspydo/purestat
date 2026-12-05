@@ -78,10 +78,10 @@ public class DB {
     public static let shared = DB()
     
     private var lldb: LLDB? = nil
-    private let queue = DispatchQueue(label: "eu.exelban.db")
+    private let queue = DispatchQueue(label: "com.blackkspydo.db")
     private let ttl: Int = 60*60
     
-    private let historyQueue = DispatchQueue(label: "eu.exelban.db.history")
+    private let historyQueue = DispatchQueue(label: "com.blackkspydo.db.history")
     private let historyRetention: TimeInterval = 24*60*60
     private var historyTimer: DispatchSourceTimer?
     // Only unsaved samples are kept in memory; stored history is merged when reading or saving.

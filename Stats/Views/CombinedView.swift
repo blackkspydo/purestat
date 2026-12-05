@@ -80,7 +80,7 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
         
         // Development aid: opens the popup in a given layout and reports its window number,
         // so it can be captured without clicking the menu bar. Object is "layout|file".
-        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("eu.exelban.Stats.debug.combined"), object: nil, queue: .main) { [weak self] notification in
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.blackkspydo.purestat.debug.combined"), object: nil, queue: .main) { [weak self] notification in
             guard let self, let parts = (notification.object as? String)?.split(separator: "|", maxSplits: 1), parts.count == 2 else { return }
             if let layout = CombinedLayout(rawValue: String(parts[0])), layout != CombinedLayout.current {
                 CombinedLayout.current = layout
