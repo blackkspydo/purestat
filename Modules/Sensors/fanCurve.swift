@@ -908,7 +908,7 @@ internal final class TemperatureSummaryView: NSStackView, CombinedSection_p, Com
         var shared: [ModuleType: (text: String, color: NSColor)] = [:]
         readings.forEach { name, value in
             guard let module = self.modules[name] else { return }
-            shared[module] = (self.text(value), value >= 85 ? self.color(value) : .secondaryLabelColor)
+            shared[module] = (temperature(value), value >= 85 ? self.color(value) : .secondaryLabelColor)
         }
         let changed = shared.mapValues { $0.text } != self.moduleTemperatures.mapValues { $0.text }
         self.moduleTemperatures = shared

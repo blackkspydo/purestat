@@ -265,10 +265,8 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
             var template: [CombinedReadoutsWidget.Segment] = []
             for (i, part) in parts.enumerated() {
                 if i > 0 {
-                    // Temperatures side by side read as a pair, like 51° / 49°.
-                    let joiner = part.isTemperature && parts[i - 1].isTemperature ? " / " : "   "
-                    segments.append(.init(text: joiner))
-                    template.append(.init(text: joiner))
+                    segments.append(.init(text: "   "))
+                    template.append(.init(text: "   "))
                 }
                 segments += part.segments
                 template += part.template
@@ -280,7 +278,7 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
         return content
     }
     
-    private func readoutPart(_ reading: CombinedReading) -> (segments: [CombinedReadoutsWidget.Segment], template: [CombinedReadoutsWidget.Segment], isTemperature: Bool, spoken: String)? {
+    private func readoutPart(_ reading: CombinedReading) -> (segments: [CombinedReadoutsWidget.Segment], template: [CombinedReadoutsWidget.Segment], spoken: String)? {
         let enabled = modules.filter { $0.enabled }
         let sections = enabled.flatMap { $0.combinedSections }
         
@@ -290,12 +288,17 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
                   let entry = source.moduleTemperatures[reading == .cpuTemperature ? .CPU : .GPU] else { return nil }
             // The temperature card only colours a reading once it runs hot.
             let warning = entry.color == .secondaryLabelColor ? nil : entry.color
-            return ([.init(text: entry.text, warning: warning)], [.init(text: "100°")], true, "\(localizedString(reading.name)): \(entry.text)")
+            // Named and with its unit like the usage readings, so CPU 48°C sits beside CPU 14%.
+            // The unit follows the Temperature setting; 105° is about as hot as a chip runs.
+            let widest = temperature(105)
+            let text = entry.text
+            let label = CombinedReadoutsWidget.Segment(text: "\(reading.label) ", isLabel: true)
+            return ([label, .init(text: text, warning: warning)], [label, .init(text: widest)], "\(localizedString(reading.name)): \(text)")
         case .fan:
             guard self.hasFans, let fans = sections.first(where: { $0.sectionTitle == "Fans" }) else { return nil }
             let value = fans.sectionValue
             let text = value.hasPrefix("0 ") ? localizedString("Fans off") : value.replacingOccurrences(of: "RPM", with: "rpm")
-            return ([.init(text: text)], [.init(text: "9.9k rpm")], false, "\(localizedString(reading.name)): \(text)")
+            return ([.init(text: text)], [.init(text: "9.9k rpm")], "\(localizedString(reading.name)): \(text)")
         case .cpu, .gpu, .ram, .disk, .battery:
             guard let type = reading.module, enabled.contains(where: { $0.moduleType == type }),
                   let value = self.summaryValues[type], value.isFinite else { return nil }
@@ -303,7 +306,7 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
             let critical = type == .battery ? level < 0.1 : level > 0.9
             let text = "\(Int((level * 100).rounded()))%"
             let label = CombinedReadoutsWidget.Segment(text: "\(reading.label) ", isLabel: true)
-            return ([label, .init(text: text, warning: critical ? .systemRed : nil)], [label, .init(text: "100%")], false, "\(localizedString(reading.name)): \(text)")
+            return ([label, .init(text: text, warning: critical ? .systemRed : nil)], [label, .init(text: "100%")], "\(localizedString(reading.name)): \(text)")
         }
     }
     
