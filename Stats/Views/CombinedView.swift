@@ -1134,6 +1134,7 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
     private var sections: [CombinedSection_p] = []
     /// The list layout's details pane: the selected module's full popup, scrolled.
     private var detailScroll: NSScrollView? = nil
+    private let detailGutter: CGFloat = 12
     /// The module whose popup content is in the details pane.
     private var lent: Module? = nil
     private var showing: Bool = false
@@ -1313,7 +1314,7 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
             }
         case .list:
             self.spacing = 0
-            width = Constants.Popup.width + self.gap + self.listWidth
+            width = Constants.Popup.width + self.detailGutter + self.gap + self.listWidth
             self.add(self.listColumns(withPortal))
         }
         
@@ -1415,7 +1416,8 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
         scroll.horizontalScrollElasticity = .none
         scroll.autohidesScrollers = true
         scroll.scrollerStyle = .overlay
-        scroll.widthAnchor.constraint(equalToConstant: Constants.Popup.width).isActive = true
+        // The extra gutter keeps the overlay scroller clear of the right-aligned values.
+        scroll.widthAnchor.constraint(equalToConstant: Constants.Popup.width + self.detailGutter).isActive = true
         scroll.heightAnchor.constraint(equalToConstant: height).isActive = true
         self.detailScroll = scroll
         
@@ -1473,7 +1475,7 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
             NSLayoutConstraint.activate([
                 content.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
                 content.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
-                content.trailingAnchor.constraint(equalTo: scroll.contentView.trailingAnchor)
+                content.widthAnchor.constraint(equalToConstant: Constants.Popup.width)
             ])
         }
     }
