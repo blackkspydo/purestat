@@ -41,7 +41,7 @@ A list layout is available in Settings if you prefer it.
 
 ### One menu bar item or several
 
-Each module can have its own menu bar item, or all of them can share one. The shared item shows a thermometer with the CPU and GPU temperatures over the fan speed, plus any usage readings you add, and opens the popup above. Switch between the two with the menu bar button in any popup header, or in Settings → General under Menu bar items, where you also pick the readings. On macOS 26 and later the popup uses Liquid Glass, with a style and tint setting.
+Each module can have its own menu bar item, or all of them can share one. The shared item shows a thermometer with the CPU and GPU temperatures over the fan speed, plus any usage readings you add, and opens the popup above. Switch between the two with the menu bar button in any popup header, or in Settings → General under Menu bar items. There you also choose what goes on the top and bottom lines. On macOS 26 and later the popup uses Liquid Glass, with a style and tint setting.
 
 ![The list layout](docs/images/list.jpg)
 

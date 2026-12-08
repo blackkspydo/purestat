@@ -24,7 +24,7 @@ class ApplicationSettings: NSStackView {
     
     private var combinedModulesState: Bool { MenuBarItems.combined }
     private var menuBarItemsControl: NSSegmentedControl?
-    private var readingsButton: NSPopUpButton?
+    private var readingLines: [ReadingLineEditor] = []
     private var widgetStyleButton: NSPopUpButton?
     private var combinedModulesSpacing: String {
         get { Store.shared.string(key: "CombinedModules_spacing", defaultValue: "none") }
@@ -150,15 +150,20 @@ class ApplicationSettings: NSStackView {
         )
         self.widgetStyleButton = style
         
-        let readings = NSPopUpButton(frame: .zero, pullsDown: true)
-        self.readingsButton = readings
-        self.updateReadingsMenu()
+        let topLine = ReadingLineEditor(.top) { [weak self] in self?.readingsChanged() }
+        let bottomLine = ReadingLineEditor(.bottom) { [weak self] in self?.readingsChanged() }
+        self.readingLines = [topLine, bottomLine]
         
         self.combinedModulesView = PreferencesSection([
             PreferencesRow(localizedString("Menu bar items"), component: menuBarItems),
             PreferencesRow(localizedString("Style"), component: style),
-            PreferencesRow(localizedString("Readings"), component: readings),
-            PreferencesRow(component: self.moduleSelector),
+            PreferencesRow(localizedString("Top line"), component: topLine),
+            PreferencesRow(localizedString("Bottom line"), component: bottomLine),
+            PreferencesRow(localizedString("Thermometer"), component: self.switchView(
+                action: #selector(self.toggleReadingsIcon),
+                state: CombinedReading.showsIcon
+            )),
+            PreferencesRow(localizedString("Modules"), component: self.moduleSelector),
             PreferencesRow(localizedString("Spacing"), component: self.selectView(
                 action: #selector(self.toggleCombinedModulesSpacing),
                 items: CombinedModulesSpacings,
@@ -427,45 +432,24 @@ class ApplicationSettings: NSStackView {
         let combined = self.combinedModulesState
         let current = CombinedModulesWidget.current
         self.combinedModulesView?.setRowVisibility(1, newState: combined)
-        self.combinedModulesView?.setRowVisibility(2, newState: combined && current == .readouts)
-        self.combinedModulesView?.setRowVisibility(3, newState: combined && current != .icon && current != .readouts)
-        for row in 4...7 {
+        // Stacked readings are arranged line by line; every other style shows whole modules.
+        for row in 2...4 {
+            self.combinedModulesView?.setRowVisibility(row, newState: combined && current == .readouts)
+        }
+        self.combinedModulesView?.setRowVisibility(5, newState: combined && current != .icon && current != .readouts)
+        for row in 6...9 {
             self.combinedModulesView?.setRowVisibility(row, newState: combined && current == .widgets)
         }
-        self.combinedModulesView?.setRowVisibility(8, newState: combined && current == .widgets && self.combinedModulesAlternateDetails)
+        self.combinedModulesView?.setRowVisibility(10, newState: combined && current == .widgets && self.combinedModulesAlternateDetails)
     }
     
-    /// A menu of readings with a tick beside each one shown; its title names what is shown now.
-    private func updateReadingsMenu() {
-        guard let button = self.readingsButton else { return }
-        let selected = CombinedReading.selected
-        button.removeAllItems()
-        
-        let names = selected.map { localizedString($0.name) }
-        let title = names.isEmpty ? localizedString("None") : names.count <= 2 ? names.joined(separator: ", ") : "\(names.prefix(2).joined(separator: ", ")) +\(names.count - 2)"
-        button.addItem(withTitle: title)
-        
-        CombinedReading.allCases.forEach { reading in
-            let item = NSMenuItem(title: localizedString(reading.name), action: #selector(self.toggleReading), keyEquivalent: "")
-            item.target = self
-            item.representedObject = reading.rawValue
-            item.state = selected.contains(reading) ? .on : .off
-            item.isEnabled = selected.contains(reading) || selected.count < CombinedReading.limit
-            button.menu?.addItem(item)
-        }
-        button.autoenablesItems = false
+    private func readingsChanged() {
+        self.readingLines.forEach { $0.reload() }
+        NotificationCenter.default.post(name: .moduleRearrange, object: nil, userInfo: nil)
     }
     
-    @objc private func toggleReading(_ sender: NSMenuItem) {
-        guard let key = sender.representedObject as? String, let reading = CombinedReading(rawValue: key) else { return }
-        var selected = CombinedReading.selected
-        if let index = selected.firstIndex(of: reading) {
-            selected.remove(at: index)
-        } else if selected.count < CombinedReading.limit {
-            selected.append(reading)
-        }
-        CombinedReading.selected = selected
-        self.updateReadingsMenu()
+    @objc private func toggleReadingsIcon(_ sender: NSControl) {
+        CombinedReading.showsIcon = controlState(sender)
         NotificationCenter.default.post(name: .moduleRearrange, object: nil, userInfo: nil)
     }
     
@@ -935,5 +919,130 @@ private class ModulePreview: NSStackView {
     
     override func mouseExited(with: NSEvent) {
         NSCursor.arrow.set()
+    }
+}
+
+/// One line of the stacked menu bar item: its readings as pills, in order, and a + menu to add more.
+private final class ReadingLineEditor: NSStackView {
+    enum Line {
+        case top
+        case bottom
+    }
+    
+    private let line: Line
+    private let onChange: () -> Void
+    
+    private var readings: [CombinedReading] {
+        get { self.line == .top ? CombinedReading.top : CombinedReading.bottom }
+        set {
+            if self.line == .top { CombinedReading.top = newValue } else { CombinedReading.bottom = newValue }
+        }
+    }
+    private var otherReadings: [CombinedReading] {
+        get { self.line == .top ? CombinedReading.bottom : CombinedReading.top }
+        set {
+            if self.line == .top { CombinedReading.bottom = newValue } else { CombinedReading.top = newValue }
+        }
+    }
+    
+    init(_ line: Line, onChange: @escaping () -> Void) {
+        self.line = line
+        self.onChange = onChange
+        super.init(frame: .zero)
+        self.orientation = .horizontal
+        self.spacing = 6
+        self.reload()
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    func reload() {
+        self.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        
+        self.readings.forEach { reading in
+            let pill = NSButton(title: localizedString(reading.shortName), target: self, action: #selector(self.showPillMenu))
+            pill.bezelStyle = .inline
+            pill.controlSize = .regular
+            pill.identifier = NSUserInterfaceItemIdentifier(reading.rawValue)
+            pill.setAccessibilityLabel(localizedString(reading.name))
+            self.addArrangedSubview(pill)
+        }
+        
+        let unused = CombinedReading.allCases.filter { !self.readings.contains($0) && !self.otherReadings.contains($0) }
+        guard self.readings.count < CombinedReading.perLine, !unused.isEmpty else { return }
+        
+        let add = NSPopUpButton(frame: .zero, pullsDown: true)
+        add.bezelStyle = .inline
+        add.isBordered = true
+        let title = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        title.image = iconFromSymbol(name: "plus", scale: .small)
+        add.menu?.addItem(title)
+        unused.forEach { reading in
+            let item = NSMenuItem(title: localizedString(reading.name), action: #selector(self.addReading), keyEquivalent: "")
+            item.target = self
+            item.representedObject = reading.rawValue
+            add.menu?.addItem(item)
+        }
+        add.setAccessibilityLabel(localizedString("Add a reading"))
+        self.addArrangedSubview(add)
+    }
+    
+    @objc private func showPillMenu(_ sender: NSButton) {
+        guard let key = sender.identifier?.rawValue, let reading = CombinedReading(rawValue: key),
+              let index = self.readings.firstIndex(of: reading) else { return }
+        let menu = NSMenu()
+        
+        func item(_ title: String, _ action: Selector, enabled: Bool = true) {
+            let item = NSMenuItem(title: localizedString(title), action: enabled ? action : nil, keyEquivalent: "")
+            item.target = self
+            item.representedObject = reading.rawValue
+            item.isEnabled = enabled
+            menu.addItem(item)
+        }
+        item("Move left", #selector(self.shiftLeft), enabled: index > 0)
+        item("Move right", #selector(self.shiftRight), enabled: index < self.readings.count - 1)
+        item(self.line == .top ? "Move to bottom line" : "Move to top line", #selector(self.moveToOtherLine), enabled: self.otherReadings.count < CombinedReading.perLine)
+        menu.addItem(.separator())
+        item("Remove", #selector(self.removeReading))
+        
+        menu.autoenablesItems = false
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)
+    }
+    
+    private func reading(_ sender: NSMenuItem) -> CombinedReading? {
+        (sender.representedObject as? String).flatMap { CombinedReading(rawValue: $0) }
+    }
+    
+    @objc private func addReading(_ sender: NSMenuItem) {
+        guard let reading = self.reading(sender) else { return }
+        self.readings.append(reading)
+        self.onChange()
+    }
+    
+    @objc private func removeReading(_ sender: NSMenuItem) {
+        guard let reading = self.reading(sender) else { return }
+        self.readings.removeAll { $0 == reading }
+        self.onChange()
+    }
+    
+    @objc private func shiftLeft(_ sender: NSMenuItem) {
+        guard let reading = self.reading(sender), let index = self.readings.firstIndex(of: reading), index > 0 else { return }
+        self.readings.swapAt(index, index - 1)
+        self.onChange()
+    }
+    
+    @objc private func shiftRight(_ sender: NSMenuItem) {
+        guard let reading = self.reading(sender), let index = self.readings.firstIndex(of: reading), index < self.readings.count - 1 else { return }
+        self.readings.swapAt(index, index + 1)
+        self.onChange()
+    }
+    
+    @objc private func moveToOtherLine(_ sender: NSMenuItem) {
+        guard let reading = self.reading(sender) else { return }
+        self.readings.removeAll { $0 == reading }
+        self.otherReadings.append(reading)
+        self.onChange()
     }
 }
