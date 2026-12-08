@@ -37,7 +37,11 @@ A single menu bar item opens a bento-style popup with:
 - CPU, GPU, memory, disk and battery usage
 - network speed
 
-A list layout is available in Settings if you prefer it. On macOS 26 and later the popup uses Liquid Glass, with a style and tint setting.
+A list layout is available in Settings if you prefer it.
+
+### One menu bar item or several
+
+Each module can have its own menu bar item, or all of them can share one. The shared item shows up to six readings stacked two to a column, such as CPU temperature over fan speed, and opens the popup above. Switch between the two with the menu bar button in any popup header, or in Settings under Menu bar items. Pick the readings in Settings. On macOS 26 and later the popup uses Liquid Glass, with a style and tint setting.
 
 ![The list layout](docs/images/list.jpg)
 

@@ -483,6 +483,7 @@ internal class PopupView: NSView {
 internal class HeaderView: NSStackView {
     private var titleView: NSTextField? = nil
     private var activityButton: NSButton?
+    private var menuBarButton: NSButton?
     private var dragStart: NSEvent?
     
     private var title: String = ""
@@ -552,11 +553,28 @@ internal class HeaderView: NSStackView {
         settings.toolTip = localizedString("Open module")
         settings.focusRingType = .none
         
+        let menuBar = NSButtonWithPadding()
+        menuBar.frame = CGRect(x: 0, y: 0, width: 24, height: self.frame.height)
+        menuBar.horizontalPadding = activity.frame.height - 24
+        menuBar.bezelStyle = .regularSquare
+        menuBar.translatesAutoresizingMaskIntoConstraints = false
+        menuBar.imageScaling = .scaleNone
+        menuBar.contentTintColor = .lightGray
+        menuBar.isBordered = false
+        menuBar.action = #selector(self.toggleMenuBarItems)
+        menuBar.target = self
+        menuBar.focusRingType = .none
+        self.menuBarButton = menuBar
+        self.updateMenuBarButton()
+        
         self.addArrangedSubview(activity)
         self.addArrangedSubview(title)
+        self.addArrangedSubview(menuBar)
         self.addArrangedSubview(settings)
         
-        self.sideWidth = activity.intrinsicContentSize.width + settings.intrinsicContentSize.width
+        NotificationCenter.default.addObserver(self, selector: #selector(self.updateMenuBarButton), name: .toggleOneView, object: nil)
+        
+        self.sideWidth = activity.intrinsicContentSize.width + menuBar.intrinsicContentSize.width + settings.intrinsicContentSize.width
         let titleWidth = title.widthAnchor.constraint(equalToConstant: self.frame.width - self.sideWidth)
         titleWidth.isActive = true
         self.titleWidth = titleWidth
@@ -564,6 +582,10 @@ internal class HeaderView: NSStackView {
     
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+    
+    deinit {
+        NotificationCenter.default.removeObserver(self, name: .toggleOneView, object: nil)
     }
     
     override var mouseDownCanMoveWindow: Bool { false }
@@ -651,6 +673,19 @@ internal class HeaderView: NSStackView {
     @objc func openSettings() {
         (self.window as? PopupWindow)?.dismissIfUnlocked()
         NotificationCenter.default.post(name: .toggleSettings, object: nil, userInfo: ["module": self.title])
+    }
+    
+    /// The icon shows what a click does: gather everything into one item, or split it back out.
+    @objc private func updateMenuBarButton() {
+        let combined = MenuBarItems.combined
+        self.menuBarButton?.image = iconFromSymbol(name: combined ? "rectangle.split.3x1" : "menubar.rectangle", scale: .large)
+        self.menuBarButton?.toolTip = localizedString(combined ? "Separate menu bar items" : "One menu bar item")
+    }
+    
+    @objc private func toggleMenuBarItems() {
+        // The item this popup hangs from is about to be replaced, so the popup goes with it.
+        (self.window as? PopupWindow)?.setIsVisible(false)
+        MenuBarItems.setCombined(!MenuBarItems.combined)
     }
     
     @objc private func closePopup() {

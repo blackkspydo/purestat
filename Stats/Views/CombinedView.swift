@@ -20,6 +20,8 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
     private var summaryValues: [ModuleType: Double] = [:]
     private var clickMonitor: Any? = nil
     private let summary: CombinedSummaryWidget = CombinedSummaryWidget()
+    private let readouts: CombinedReadoutsWidget = CombinedReadoutsWidget()
+    private lazy var hasFans: Bool = (SMC.shared.getValue("FNum") ?? 0) > 0
     
     private var status: Bool {
         Store.shared.bool(key: "CombinedModules", defaultValue: false) && !Store.shared.bool(key: "pause", defaultValue: false)
@@ -64,8 +66,12 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
                 self.summary.setValue(for: module, with: value)
                 self.summaryValues[module] = value
                 self.popupView?.setSummary(module, value)
-                guard self.status, CombinedModulesWidget.current.isSummaryWidget else { return }
-                self.updateSummary()
+                guard self.status else { return }
+                if CombinedModulesWidget.current.isSummaryWidget {
+                    self.updateSummary()
+                } else if CombinedModulesWidget.current == .readouts {
+                    self.updateReadouts()
+                }
             }
         }
         
@@ -101,6 +107,7 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
             try? "\(self.popup?.windowNumber ?? 0)".write(toFile: String(parts[1]), atomically: true, encoding: .utf8)
         }
         NotificationCenter.default.addObserver(self, selector: #selector(self.listenForStateChange), name: .toggleOneView, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(self.listenForReadings), name: .combinedReadings, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(self.listenForStateChange), name: .pause, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(self.listenForModuleRearrrange), name: .moduleRearrange, object: nil)
     }
@@ -110,6 +117,7 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
             NSEvent.removeMonitor(monitor)
         }
         NotificationCenter.default.removeObserver(self, name: .toggleOneView, object: nil)
+        NotificationCenter.default.removeObserver(self, name: .combinedReadings, object: nil)
         NotificationCenter.default.removeObserver(self, name: .pause, object: nil)
         NotificationCenter.default.removeObserver(self, name: .moduleRearrange, object: nil)
     }
@@ -150,6 +158,11 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
         
         if CombinedModulesWidget.current.isSummaryWidget {
             self.updateSummary()
+            return
+        }
+        
+        if CombinedModulesWidget.current == .readouts {
+            self.updateReadouts()
             return
         }
         
@@ -203,6 +216,68 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
         
         self.menuBarItem?.button?.toolTip = self.summary.toolTip
         self.menuBarItem?.button?.setAccessibilityLabel(self.summary.toolTip)
+    }
+    
+    @objc private func listenForReadings() {
+        guard self.status, CombinedModulesWidget.current == .readouts else { return }
+        self.updateReadouts()
+    }
+    
+    /// One narrow item with the chosen readings stacked two to a column.
+    private func updateReadouts() {
+        guard self.menuBarItem != nil else { return }
+        let shown = CombinedReading.selected.compactMap { self.readout($0) }
+        
+        if shown.isEmpty {
+            if !(self.view.subviews.first is AppIcon) {
+                self.view.subviews.forEach({ $0.removeFromSuperview() })
+                self.view.addSubview(AppIcon())
+            }
+            self.view.setFrameSize(NSSize(width: AppIcon.size.width, height: self.view.frame.height))
+            self.menuBarItem?.length = AppIcon.size.width
+            self.menuBarItem?.button?.toolTip = localizedString("Combined modules")
+            self.menuBarItem?.button?.setAccessibilityLabel(localizedString("Combined modules"))
+            return
+        }
+        
+        if self.readouts.superview == nil {
+            self.view.subviews.forEach({ $0.removeFromSuperview() })
+            self.view.addSubview(self.readouts)
+        }
+        self.readouts.update(shown.map { $0.item })
+        self.view.setFrameSize(self.readouts.frame.size)
+        if self.menuBarItem?.length != self.readouts.frame.width {
+            self.menuBarItem?.length = self.readouts.frame.width
+        }
+        
+        let description = shown.map { "\(localizedString($0.reading.name)): \($0.item.value)" }.joined(separator: "\n")
+        self.menuBarItem?.button?.toolTip = description
+        self.menuBarItem?.button?.setAccessibilityLabel(description)
+    }
+    
+    private func readout(_ reading: CombinedReading) -> (reading: CombinedReading, item: CombinedReadoutsWidget.Item)? {
+        let enabled = modules.filter { $0.enabled }
+        let sections = enabled.flatMap { $0.combinedSections }
+        func item(_ value: String, warning: NSColor? = nil) -> (CombinedReading, CombinedReadoutsWidget.Item) {
+            (reading, CombinedReadoutsWidget.Item(label: reading.label, value: value, template: reading.template, warning: warning))
+        }
+        
+        switch reading {
+        case .cpuTemperature, .gpuTemperature:
+            guard let source = sections.compactMap({ $0 as? CombinedTemperatures_p }).first,
+                  let entry = source.moduleTemperatures[reading == .cpuTemperature ? .CPU : .GPU] else { return nil }
+            // The temperature card only colours a reading once it runs hot.
+            return item(entry.text, warning: entry.color == .secondaryLabelColor ? nil : entry.color)
+        case .fan:
+            guard self.hasFans, let fans = sections.first(where: { $0.sectionTitle == "Fans" }) else { return nil }
+            return item(fans.sectionValue.replacingOccurrences(of: " RPM", with: ""))
+        case .cpu, .gpu, .ram, .disk, .battery:
+            guard let type = reading.module, enabled.contains(where: { $0.moduleType == type }),
+                  let value = self.summaryValues[type], value.isFinite else { return nil }
+            let level = min(max(value, 0), 1)
+            let critical = type == .battery ? level < 0.1 : level > 0.9
+            return item("\(Int((level * 100).rounded()))%", warning: critical ? .systemRed : nil)
+        }
     }
     
     // call when popup appear/disappear
@@ -471,6 +546,157 @@ private class CombinedSummaryWidget: NSView {
             return "\(localizedString(module.name)): \(value)"
         }.joined(separator: "\n")
         self.needsDisplay = true
+    }
+}
+
+/// A reading the stacked menu bar item can show.
+internal enum CombinedReading: String, CaseIterable {
+    case cpuTemperature
+    case gpuTemperature
+    case fan
+    case cpu
+    case gpu
+    case ram
+    case disk
+    case battery
+    
+    /// How many fit before the item grows wider than three columns.
+    static let limit = 6
+    private static let fallback: [CombinedReading] = [.cpuTemperature, .fan, .cpu, .ram]
+    
+    static var selected: [CombinedReading] {
+        get {
+            let stored = Store.shared.string(key: "CombinedModules_readings", defaultValue: fallback.map { $0.rawValue }.joined(separator: ","))
+            return stored.split(separator: ",").compactMap { CombinedReading(rawValue: String($0)) }
+        }
+        set {
+            // Kept in a fixed order so a reading never jumps columns when another is added.
+            let ordered = Self.allCases.filter { newValue.contains($0) }
+            Store.shared.set(key: "CombinedModules_readings", value: ordered.map { $0.rawValue }.joined(separator: ","))
+        }
+    }
+    
+    var name: String {
+        switch self {
+        case .cpuTemperature: return "CPU temperature"
+        case .gpuTemperature: return "GPU temperature"
+        case .fan: return "Fan speed"
+        case .cpu: return "CPU usage"
+        case .gpu: return "GPU usage"
+        case .ram: return "Memory usage"
+        case .disk: return "Disk usage"
+        case .battery: return "Battery level"
+        }
+    }
+    
+    var label: String {
+        switch self {
+        case .cpuTemperature, .cpu: return "CPU"
+        case .gpuTemperature, .gpu: return "GPU"
+        case .fan: return "FAN"
+        case .ram: return "MEM"
+        case .disk: return "SSD"
+        case .battery: return "BAT"
+        }
+    }
+    
+    /// The widest value it can show, so the item keeps its width as numbers change.
+    var template: String {
+        switch self {
+        case .cpuTemperature, .gpuTemperature: return "100°"
+        case .fan: return "9.9k"
+        default: return "100%"
+        }
+    }
+    
+    var module: ModuleType? {
+        switch self {
+        case .cpu: return .CPU
+        case .gpu: return .GPU
+        case .ram: return .RAM
+        case .disk: return .disk
+        case .battery: return .battery
+        default: return nil
+        }
+    }
+}
+
+/// Readings in columns of two small lines, each a label and a value, the way a narrow menu bar item stays readable.
+internal final class CombinedReadoutsWidget: NSView {
+    struct Item: Equatable {
+        let label: String
+        let value: String
+        let template: String
+        let warning: NSColor?
+    }
+    
+    private var items: [Item] = []
+    private var columns: [(rows: ArraySlice<Item>, width: CGFloat)] = []
+    
+    private let labelFont = NSFont.systemFont(ofSize: 8, weight: .semibold)
+    private let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .semibold)
+    private let columnGap: CGFloat = 7
+    private let labelGap: CGFloat = 3
+    private let inset: CGFloat = 2
+    
+    private var textColor: NSColor { self.isDarkMode ? .white : .black }
+    
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        self.needsDisplay = true
+    }
+    
+    func update(_ items: [Item]) {
+        guard items != self.items else { return }
+        let layoutChanged = items.map { [$0.label, $0.template] } != self.items.map { [$0.label, $0.template] }
+        self.items = items
+        if layoutChanged {
+            self.columns = stride(from: 0, to: items.count, by: 2).map { start in
+                let rows = items[start..<min(start + 2, items.count)]
+                let width = rows.map { self.width($0.label, self.labelFont) + self.labelGap + self.width($0.template, self.valueFont) }.max() ?? 0
+                return (rows, ceil(width))
+            }
+            let width = self.columns.reduce(0) { $0 + $1.width } + self.columnGap * CGFloat(max(self.columns.count - 1, 0)) + self.inset * 2
+            self.setFrameSize(NSSize(width: width, height: Constants.Widget.height))
+        } else {
+            self.columns = self.columns.enumerated().map { i, column in
+                (items[(i * 2)..<min(i * 2 + 2, items.count)], column.width)
+            }
+        }
+        self.needsDisplay = true
+    }
+    
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        let lineHeight: CGFloat = 11
+        let top = (self.bounds.height / 2).rounded()
+        let rowsY: [CGFloat] = [top, top - lineHeight]
+        
+        var x = self.inset
+        for column in self.columns {
+            // A lone reading in the last column sits on the middle line.
+            let ys = column.rows.count == 1 ? [((self.bounds.height - lineHeight) / 2).rounded()] : rowsY
+            for (item, y) in zip(column.rows, ys) {
+                let value = NSAttributedString(string: item.value, attributes: [
+                    .font: self.valueFont,
+                    .foregroundColor: item.warning ?? self.textColor
+                ])
+                let label = NSAttributedString(string: item.label, attributes: [
+                    .font: self.labelFont,
+                    .foregroundColor: self.textColor.withAlphaComponent(0.7)
+                ])
+                let valueWidth = value.size().width
+                value.draw(at: NSPoint(x: x + column.width - valueWidth, y: y - 1))
+                label.draw(at: NSPoint(x: x, y: y + 0.5))
+            }
+            x += column.width + self.columnGap
+        }
+    }
+    
+    private func width(_ text: String, _ font: NSFont) -> CGFloat {
+        NSAttributedString(string: text, attributes: [.font: font]).size().width
     }
 }
 

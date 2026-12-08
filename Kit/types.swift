@@ -312,6 +312,7 @@ public extension Notification.Name {
     static let fanControlLost = Notification.Name("fanControlLost")
     static let fanControlStatus = Notification.Name("fanControlStatus")
     static let toggleOneView = Notification.Name("toggleOneView")
+    static let combinedReadings = Notification.Name("combinedReadings")
     static let widgetRearrange = Notification.Name("widgetRearrange")
     static let moduleRearrange = Notification.Name("moduleRearrange")
     static let pause = Notification.Name("pause")
@@ -491,6 +492,7 @@ public struct DeviceResponse: Codable {
 }
 
 public enum CombinedModulesWidget: String {
+    case readouts
     case widgets
     case icon
     case bars
@@ -499,6 +501,7 @@ public enum CombinedModulesWidget: String {
     
     public static var all: [KeyValue_t] {
         [
+            KeyValue_t(key: Self.readouts.rawValue, value: "Stacked readings"),
             KeyValue_t(key: Self.widgets.rawValue, value: "Widgets"),
             KeyValue_t(key: Self.icon.rawValue, value: "App icon"),
             KeyValue_t(key: Self.bars.rawValue, value: "Mini bars"),
@@ -516,4 +519,21 @@ public enum CombinedModulesWidget: String {
     }
     
     public var isSummaryWidget: Bool { self == .bars || self == .rings || self == .dial }
+}
+
+/// Whether the modules sit in the menu bar as separate items or as one combined item.
+public enum MenuBarItems {
+    public static var combined: Bool {
+        Store.shared.bool(key: "CombinedModules", defaultValue: false)
+    }
+    
+    public static func setCombined(_ combined: Bool) {
+        guard combined != self.combined else { return }
+        // Someone combining for the first time gets the compact readings rather than every widget side by side.
+        if combined && !Store.shared.exist(key: "CombinedModules_display") && !Store.shared.exist(key: "CombinedModules_icon") {
+            CombinedModulesWidget.current = .readouts
+        }
+        Store.shared.set(key: "CombinedModules", value: combined)
+        NotificationCenter.default.post(name: .toggleOneView, object: nil, userInfo: nil)
+    }
 }

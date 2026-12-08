@@ -22,10 +22,10 @@ class ApplicationSettings: NSStackView {
         set { Store.shared.set(key: "temperature_units", value: newValue) }
     }
     
-    private var combinedModulesState: Bool {
-        get { Store.shared.bool(key: "CombinedModules", defaultValue: false) }
-        set { Store.shared.set(key: "CombinedModules", value: newValue) }
-    }
+    private var combinedModulesState: Bool { MenuBarItems.combined }
+    private var menuBarItemsControl: NSSegmentedControl?
+    private var readingsButton: NSPopUpButton?
+    private var widgetStyleButton: NSPopUpButton?
     private var combinedModulesSpacing: String {
         get { Store.shared.string(key: "CombinedModules_spacing", defaultValue: "none") }
         set { Store.shared.set(key: "CombinedModules_spacing", value: newValue) }
@@ -134,16 +134,30 @@ class ApplicationSettings: NSStackView {
             ))
         ]))
         
+        let menuBarItems = NSSegmentedControl(
+            labels: [localizedString("Separate"), localizedString("One item")],
+            trackingMode: .selectOne,
+            target: self,
+            action: #selector(self.toggleCombinedModules)
+        )
+        menuBarItems.selectedSegment = self.combinedModulesState ? 1 : 0
+        self.menuBarItemsControl = menuBarItems
+        
+        let style = self.selectView(
+            action: #selector(self.toggleCombinedModulesWidget),
+            items: CombinedModulesWidget.all,
+            selected: CombinedModulesWidget.current.rawValue
+        )
+        self.widgetStyleButton = style
+        
+        let readings = NSPopUpButton(frame: .zero, pullsDown: true)
+        self.readingsButton = readings
+        self.updateReadingsMenu()
+        
         self.combinedModulesView = PreferencesSection([
-            PreferencesRow(localizedString("Combined modules"), component: self.switchView(
-                action: #selector(self.toggleCombinedModules),
-                state: self.combinedModulesState
-            )),
-            PreferencesRow(localizedString("Menu bar"), component: self.selectView(
-                action: #selector(self.toggleCombinedModulesWidget),
-                items: CombinedModulesWidget.all,
-                selected: CombinedModulesWidget.current.rawValue
-            )),
+            PreferencesRow(localizedString("Menu bar items"), component: menuBarItems),
+            PreferencesRow(localizedString("Style"), component: style),
+            PreferencesRow(localizedString("Readings"), component: readings),
             PreferencesRow(component: self.moduleSelector),
             PreferencesRow(localizedString("Spacing"), component: self.selectView(
                 action: #selector(self.toggleCombinedModulesSpacing),
@@ -258,6 +272,7 @@ class ApplicationSettings: NSStackView {
         
         NotificationCenter.default.addObserver(self, selector: #selector(self.toggleUninstallHelperButton), name: .fanHelperState, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(self.handleRemoteState), name: .remoteState, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(self.menuBarItemsChanged), name: .toggleOneView, object: nil)
     }
     
     required init?(coder: NSCoder) {
@@ -267,6 +282,7 @@ class ApplicationSettings: NSStackView {
     deinit {
         NotificationCenter.default.removeObserver(self, name: .fanHelperState, object: nil)
         NotificationCenter.default.removeObserver(self, name: .remoteState, object: nil)
+        NotificationCenter.default.removeObserver(self, name: .toggleOneView, object: nil)
     }
     
     internal func viewWillAppear() {
@@ -391,19 +407,66 @@ class ApplicationSettings: NSStackView {
         }
     }
     
-    @objc private func toggleCombinedModules(_ sender: NSButton) {
-        self.combinedModulesState = sender.state == NSControl.StateValue.on
+    @objc private func toggleCombinedModules(_ sender: NSSegmentedControl) {
+        MenuBarItems.setCombined(sender.selectedSegment == 1)
+    }
+    
+    /// Follows the switch wherever it was flipped, here or from a popup.
+    @objc private func menuBarItemsChanged(_ notification: Notification) {
+        guard notification.userInfo?["module"] == nil else { return }
+        self.menuBarItemsControl?.selectedSegment = self.combinedModulesState ? 1 : 0
+        if let style = self.widgetStyleButton, let index = style.itemArray.firstIndex(where: { $0.representedObject as? String == CombinedModulesWidget.current.rawValue }) {
+            style.itemArray.forEach { $0.state = .off }
+            style.selectItem(at: index)
+            style.item(at: index)?.state = .on
+        }
         self.updateCombinedModulesSettings()
-        NotificationCenter.default.post(name: .toggleOneView, object: nil, userInfo: nil)
     }
     
     private func updateCombinedModulesSettings() {
-        self.combinedModulesView?.setRowVisibility(1, newState: self.combinedModulesState)
-        self.combinedModulesView?.setRowVisibility(2, newState: self.combinedModulesState && CombinedModulesWidget.current != .icon)
-        for row in 3...6 {
-            self.combinedModulesView?.setRowVisibility(row, newState: self.combinedModulesState && CombinedModulesWidget.current == .widgets)
+        let combined = self.combinedModulesState
+        let current = CombinedModulesWidget.current
+        self.combinedModulesView?.setRowVisibility(1, newState: combined)
+        self.combinedModulesView?.setRowVisibility(2, newState: combined && current == .readouts)
+        self.combinedModulesView?.setRowVisibility(3, newState: combined && current != .icon && current != .readouts)
+        for row in 4...7 {
+            self.combinedModulesView?.setRowVisibility(row, newState: combined && current == .widgets)
         }
-        self.combinedModulesView?.setRowVisibility(7, newState: self.combinedModulesState && CombinedModulesWidget.current == .widgets && self.combinedModulesAlternateDetails)
+        self.combinedModulesView?.setRowVisibility(8, newState: combined && current == .widgets && self.combinedModulesAlternateDetails)
+    }
+    
+    /// A menu of readings with a tick beside each one shown; its title names what is shown now.
+    private func updateReadingsMenu() {
+        guard let button = self.readingsButton else { return }
+        let selected = CombinedReading.selected
+        button.removeAllItems()
+        
+        let names = selected.map { localizedString($0.name) }
+        let title = names.isEmpty ? localizedString("None") : names.count <= 2 ? names.joined(separator: ", ") : "\(names.prefix(2).joined(separator: ", ")) +\(names.count - 2)"
+        button.addItem(withTitle: title)
+        
+        CombinedReading.allCases.forEach { reading in
+            let item = NSMenuItem(title: localizedString(reading.name), action: #selector(self.toggleReading), keyEquivalent: "")
+            item.target = self
+            item.representedObject = reading.rawValue
+            item.state = selected.contains(reading) ? .on : .off
+            item.isEnabled = selected.contains(reading) || selected.count < CombinedReading.limit
+            button.menu?.addItem(item)
+        }
+        button.autoenablesItems = false
+    }
+    
+    @objc private func toggleReading(_ sender: NSMenuItem) {
+        guard let key = sender.representedObject as? String, let reading = CombinedReading(rawValue: key) else { return }
+        var selected = CombinedReading.selected
+        if let index = selected.firstIndex(of: reading) {
+            selected.remove(at: index)
+        } else if selected.count < CombinedReading.limit {
+            selected.append(reading)
+        }
+        CombinedReading.selected = selected
+        self.updateReadingsMenu()
+        NotificationCenter.default.post(name: .moduleRearrange, object: nil, userInfo: nil)
     }
     
     @objc private func toggleCombinedModulesWidget(_ sender: NSMenuItem) {
