@@ -952,10 +952,20 @@ private final class ReadingLineEditor: NSStackView {
         self.orientation = .horizontal
         self.spacing = 6
         self.reload()
+        NotificationCenter.default.addObserver(self, selector: #selector(self.modulesChanged), name: .toggleModule, object: nil)
     }
     
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+    
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+    
+    // The module handles the same notification, so read its state once it has.
+    @objc private func modulesChanged() {
+        DispatchQueue.main.async { [weak self] in self?.reload() }
     }
     
     func reload() {
@@ -967,10 +977,12 @@ private final class ReadingLineEditor: NSStackView {
             pill.controlSize = .regular
             pill.identifier = NSUserInterfaceItemIdentifier(reading.rawValue)
             pill.setAccessibilityLabel(localizedString(reading.name))
+            // Faded like a hidden widget: the reading stays in place but is not shown while its module is off.
+            pill.alphaValue = reading.isAvailable ? 1 : 0.4
             self.addArrangedSubview(pill)
         }
         
-        let unused = CombinedReading.allCases.filter { !self.readings.contains($0) && !self.otherReadings.contains($0) }
+        let unused = CombinedReading.allCases.filter { $0.isAvailable && !self.readings.contains($0) && !self.otherReadings.contains($0) }
         guard self.readings.count < CombinedReading.perLine, !unused.isEmpty else { return }
         
         let add = NSPopUpButton(frame: .zero, pullsDown: true)
@@ -1001,6 +1013,11 @@ private final class ReadingLineEditor: NSStackView {
             item.isEnabled = enabled
             menu.addItem(item)
         }
+        if !reading.isAvailable, let source = reading.source, source.available {
+            let name = localizedString(source.name)
+            item(localizedString("Turn on %0", name), #selector(self.turnOnSource))
+            menu.addItem(.separator())
+        }
         item("Move left", #selector(self.shiftLeft), enabled: index > 0)
         item("Move right", #selector(self.shiftRight), enabled: index < self.readings.count - 1)
         item(self.line == .top ? "Move to bottom line" : "Move to top line", #selector(self.moveToOtherLine), enabled: self.otherReadings.count < CombinedReading.perLine)
@@ -1013,6 +1030,12 @@ private final class ReadingLineEditor: NSStackView {
     
     private func reading(_ sender: NSMenuItem) -> CombinedReading? {
         (sender.representedObject as? String).flatMap { CombinedReading(rawValue: $0) }
+    }
+    
+    @objc private func turnOnSource(_ sender: NSMenuItem) {
+        guard let source = self.reading(sender)?.source else { return }
+        NotificationCenter.default.post(name: .toggleModule, object: nil, userInfo: ["module": source.name, "state": true])
+        self.onChange()
     }
     
     @objc private func addReading(_ sender: NSMenuItem) {
