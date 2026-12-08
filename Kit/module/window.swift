@@ -103,7 +103,6 @@ open class Window: NSStackView {
     private var oneViewBtn: NSSwitch?
     
     private let noWidgetsView: EmptyView = EmptyView(msg: localizedString("No available widgets to configure"))
-    private let noPopupSettingsView: EmptyView = EmptyView(msg: localizedString("No options to configure for the popup in this module"))
     private let noNotificationsView: EmptyView = EmptyView(msg: localizedString("No notifications available in this module"))
     
     private var globalOneView: Bool {
@@ -296,14 +295,18 @@ open class Window: NSStackView {
             return view
         }
         
+        // A tab only shows when there is something in it.
+        let popupView = self.isPopupSettingsAvailable ? self.popupSettings?.settings() : nil
+        let hasNotifications = self.isNotificationsSettingsAvailable && self.notificationsSettings != nil
+        
         var labels: [String] = [
             localizedString("Module"),
             localizedString("Widgets")
         ]
-        if self.isPopupSettingsAvailable {
+        if popupView != nil {
             labels.append(localizedString("Popup"))
         }
-        if self.isNotificationsSettingsAvailable {
+        if hasNotifications {
             labels.append(localizedString("Notifications"))
         }
         
@@ -344,20 +347,20 @@ open class Window: NSStackView {
         }()
         tabView.addTabViewItem(widgetTab)
         
-        if self.isPopupSettingsAvailable {
+        if let popupView {
             let popupTab: NSTabViewItem = NSTabViewItem()
             popupTab.label = localizedString("Popup")
             popupTab.view = {
                 let view = ScrollableStackView(frame: tabView.frame)
                 view.stackView.spacing = 0
                 self.popupSettingsContainer = view.stackView
-                self.loadPopupSettings()
+                view.stackView.addArrangedSubview(popupView)
                 return view
             }()
             tabView.addTabViewItem(popupTab)
         }
         
-        if self.isNotificationsSettingsAvailable {
+        if hasNotifications {
             let notificationsTab: NSTabViewItem = NSTabViewItem()
             notificationsTab.label = localizedString("Notifications")
             notificationsTab.view = {
@@ -398,6 +401,10 @@ open class Window: NSStackView {
         self.widgetSettingsContainer?.subviews.forEach{ $0.removeFromSuperview() }
         let list = self.widgets.filter({ $0.isActive && $0.type != .label })
         
+        // With nothing to set for the widgets in the menu bar, their tab cannot be chosen.
+        if self.segmentedControl?.segmentCount ?? 0 > 1 {
+            self.segmentedControl?.setEnabled(!list.isEmpty, forSegment: 1)
+        }
         guard !list.isEmpty else {
             self.widgetSettingsContainer?.addArrangedSubview(self.noWidgetsView)
             return
@@ -420,16 +427,6 @@ open class Window: NSStackView {
                 image: list[i].image,
                 settingsView: list[i].item.settings()
             ))
-        }
-    }
-    
-    private func loadPopupSettings() {
-        self.popupSettingsContainer?.subviews.forEach{ $0.removeFromSuperview() }
-        
-        if let settingsView = self.popupSettings, let view = settingsView.settings() {
-            self.popupSettingsContainer?.addArrangedSubview(view)
-        } else {
-            self.popupSettingsContainer?.addArrangedSubview(self.noPopupSettingsView)
         }
     }
     

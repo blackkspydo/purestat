@@ -555,7 +555,7 @@ internal class HeaderView: NSStackView {
         settings.isBordered = false
         settings.action = #selector(self.openSettings)
         settings.target = self
-        settings.toolTip = localizedString("Open module")
+        settings.toolTip = localizedString("Settings")
         settings.focusRingType = .none
         
         let menuBar = NSButtonWithPadding()
@@ -566,7 +566,7 @@ internal class HeaderView: NSStackView {
         menuBar.imageScaling = .scaleNone
         menuBar.contentTintColor = .lightGray
         menuBar.isBordered = false
-        menuBar.action = #selector(self.toggleMenuBarItems)
+        menuBar.action = #selector(self.showMenuBarMenu)
         menuBar.target = self
         menuBar.focusRingType = .none
         self.menuBarButton = menuBar
@@ -680,17 +680,32 @@ internal class HeaderView: NSStackView {
         NotificationCenter.default.post(name: .toggleSettings, object: nil, userInfo: ["module": self.title])
     }
     
-    /// The icon shows what a click does: gather everything into one item, or split it back out.
     @objc private func updateMenuBarButton() {
-        let combined = MenuBarItems.combined
-        self.menuBarButton?.image = iconFromSymbol(name: combined ? "rectangle.split.3x1" : "menubar.rectangle", scale: .large)
-        self.menuBarButton?.toolTip = localizedString(combined ? "Separate menu bar items" : "One menu bar item")
+        self.menuBarButton?.image = iconFromSymbol(name: "menubar.rectangle", scale: .large)
+        self.menuBarButton?.toolTip = localizedString("Menu bar")
     }
     
-    @objc private func toggleMenuBarItems() {
+    /// Both ways of showing the modules in the menu bar, by name, with the current one ticked.
+    @objc private func showMenuBarMenu(_ sender: NSButton) {
+        let combined = MenuBarItems.combined
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        [(title: "Separate menu bar items", one: false), (title: "One menu bar item", one: true)].forEach { option in
+            let item = NSMenuItem(title: localizedString(option.title), action: #selector(self.setMenuBarItems), keyEquivalent: "")
+            item.target = self
+            item.tag = option.one ? 1 : 0
+            item.state = option.one == combined ? .on : .off
+            menu.addItem(item)
+        }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.isFlipped ? sender.bounds.height + 4 : -4), in: sender)
+    }
+    
+    @objc private func setMenuBarItems(_ sender: NSMenuItem) {
+        let combined = sender.tag == 1
+        guard combined != MenuBarItems.combined else { return }
         // The item this popup hangs from is about to be replaced, so the popup goes with it.
         (self.window as? PopupWindow)?.setIsVisible(false)
-        MenuBarItems.setCombined(!MenuBarItems.combined)
+        MenuBarItems.setCombined(combined)
     }
     
     @objc private func closePopup() {

@@ -113,6 +113,7 @@ open class Module {
     private var popupVisible = false
     private var settingsVisible = false
     private var popupLent = false
+    private var popupReclaimed: (() -> Void)? = nil
     
     public var summaryCallback: ((ModuleType, Double?) -> Void)? = nil
     
@@ -341,8 +342,10 @@ open class Module {
     
     /// Hands the module's full popup content to another window, such as the details pane of the
     /// one-item popup. The readers run as if the popup were open until it is given back.
-    public func lendPopup() -> PopupWrapper? {
+    /// `reclaimed` runs if the module takes the content back itself, because its own popup was asked for.
+    public func lendPopup(reclaimed: (() -> Void)? = nil) -> PopupWrapper? {
         guard self.enabled, let view = self.popupView as? PopupWrapper else { return nil }
+        self.popupReclaimed = reclaimed
         if !self.popupLent {
             self.popup?.setIsVisible(false)
             self.popupLent = true
@@ -357,6 +360,7 @@ open class Module {
     public func returnPopup() {
         guard self.popupLent, let view = self.popupView as? PopupWrapper else { return }
         self.popupLent = false
+        self.popupReclaimed = nil
         view.disappear()
         view.removeFromSuperview()
         view.releaseContent()
@@ -372,7 +376,11 @@ open class Module {
             return
         }
         
-        self.returnPopup()
+        if self.popupLent {
+            let reclaimed = self.popupReclaimed
+            self.returnPopup()
+            reclaimed?()
+        }
         if self.popup?.isVisible != true, let view = self.popupView as? PopupWrapper {
             view.prepareForDisplay()
         }
