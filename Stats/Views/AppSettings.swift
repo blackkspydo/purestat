@@ -162,7 +162,7 @@ class ApplicationSettings: NSStackView {
                 action: #selector(self.toggleCombinedModulesAlternateDetails),
                 state: self.combinedModulesAlternateDetails
             )),
-            PreferencesRow(localizedString("Keyboard shortcut"), localizedString("Hold Option or Shift, or both."), component: KeyboardShartcutView(
+            PreferencesRow(localizedString("Keyboard shortcut"), component: KeyboardShartcutView(
                 callback: self.setCombinedModulesModifierKeys,
                 value: self.combinedModulesModifierKeys,
                 modifierKeys: [58, 60]

@@ -890,7 +890,12 @@ public class KeyboardShartcutView: NSStackView {
             self.startButton?.removeFromSuperview()
             self.addArrangedSubview(btn)
         }
-        self.valueField?.stringValue = localizedString("Listening...")
+        // Shortcuts limited to modifier keys name the keys that work while recording.
+        if let modifierKeys = self.modifierKeys {
+            self.valueField?.stringValue = modifierKeys.compactMap { self.keyName(virtualKeyCode: $0) }.joined(separator: " / ") + "…"
+        } else {
+            self.valueField?.stringValue = localizedString("Listening...")
+        }
         self.keyCodes = []
         self.recording = true
     }
