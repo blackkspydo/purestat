@@ -185,24 +185,20 @@ internal class Popup: PopupWrapper {
     }
     
     private func initChart() -> NSView  {
-        let view: NSView = NSView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.chartHeight))
-        view.heightAnchor.constraint(equalToConstant: self.chartHeight).isActive = true
-        let separator = separatorView(localizedString("Usage history"), origin: NSPoint(x: 0, y: self.chartHeight-Constants.Popup.separatorHeight), width: self.frame.width)
-        let chartFrame = NSRect(x: 1, y: 0, width: view.frame.width - 2, height: separator.frame.origin.y)
+        let view: NSView = NSView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.chartHeight-Constants.Popup.separatorHeight))
+        view.heightAnchor.constraint(equalToConstant: view.frame.height).isActive = true
+        let chartFrame = NSRect(x: 1, y: 0, width: view.frame.width - 2, height: view.frame.height)
         let chart = LineChartView(frame: chartFrame, color: self.chartColor, scale: self.lineChartScale, fixedScale: self.lineChartFixedScale, history: self.chartHistory)
         self.chart = chart
         
-        view.addSubview(separator)
         view.addSubview(chart)
         
-        return view
+        return CollapsibleSection(key: "\(self.title)_section_history", title: localizedString("Usage history"), content: view)
     }
     
     private func initDetails() -> NSView  {
-        let view: NSView = NSView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.detailsHeight))
-        view.heightAnchor.constraint(equalToConstant: self.detailsHeight).isActive = true
-        let separator = separatorView(localizedString("Details"), origin: NSPoint(x: 0, y: self.detailsHeight-Constants.Popup.separatorHeight), width: self.frame.width)
-        let container: NSStackView = NSStackView(frame: NSRect(x: 0, y: 0, width: view.frame.width, height: separator.frame.origin.y))
+        let container: NSStackView = NSStackView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.detailsHeight-Constants.Popup.separatorHeight))
+        container.heightAnchor.constraint(equalToConstant: container.frame.height).isActive = true
         container.orientation = .vertical
         container.spacing = 0
         
@@ -216,29 +212,27 @@ internal class Popup: PopupWrapper {
         (self.freeColorView, _, self.freeField) = popupWithColorRow(container, color: self.freeColor.withAlphaComponent(0.5), title: "\(localizedString("Free")):", value: "")
         self.pressureField = popupRow(container, title: "\(localizedString("Memory pressure")):", value: "").1
         
-        view.addSubview(separator)
-        view.addSubview(container)
-        
-        return view
+        return CollapsibleSection(key: "\(self.title)_section_details", title: localizedString("Details"), content: container)
     }
     
     private func initProcesses() -> NSView  {
-        let view: NSView = NSView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.processesHeight))
-        view.heightAnchor.constraint(equalToConstant: view.frame.height).isActive = true
-        self.processesView = view
-        guard self.numberOfProcesses != 0 else { return view }
+        guard self.numberOfProcesses != 0 else {
+            let view = NSView()
+            view.heightAnchor.constraint(equalToConstant: 0).isActive = true
+            self.processesView = view
+            return view
+        }
         
-        let separator = separatorView(localizedString("Top processes"), origin: NSPoint(x: 0, y: self.processesHeight-Constants.Popup.separatorHeight), width: self.frame.width)
         let container: ProcessesView = ProcessesView(
-            frame: NSRect(x: 0, y: 0, width: self.frame.width, height: separator.frame.origin.y),
+            frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.processesHeight-Constants.Popup.separatorHeight),
             values: [(localizedString("Usage"), nil)],
             n: self.numberOfProcesses
         )
+        container.heightAnchor.constraint(equalToConstant: container.frame.height).isActive = true
         self.processes = container
         
-        view.addSubview(separator)
-        view.addSubview(container)
-        
+        let view = CollapsibleSection(key: "\(self.title)_section_processes", title: localizedString("Top processes"), content: container)
+        self.processesView = view
         return view
     }
     

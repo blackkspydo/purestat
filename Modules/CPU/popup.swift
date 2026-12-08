@@ -274,10 +274,6 @@ internal class Popup: PopupWrapper {
         view.alignment = .centerX
         view.spacing = Constants.Popup.spacing
         
-        let separator = separatorView(localizedString("Usage history"), origin: NSPoint(x: 0, y: 0), width: self.frame.width)
-        view.addArrangedSubview(separator)
-        separator.widthAnchor.constraint(equalTo: view.widthAnchor).isActive = true
-        
         let lineChart = LineChartView(color: self.chartColor, scale: self.lineChartScale, fixedScale: self.lineChartFixedScale, history: self.chartHistory)
         view.addArrangedSubview(lineChart)
         lineChart.widthAnchor.constraint(equalTo: view.widthAnchor, constant: -2).isActive = true
@@ -298,17 +294,12 @@ internal class Popup: PopupWrapper {
             self.columnChart = chart
         }
         
-        return view
+        return CollapsibleSection(key: "\(self.title)_section_history", title: localizedString("Usage history"), content: view)
     }
     
     private func initDetails() -> NSView {
-        let view: NSView = NSView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.detailsHeight))
-        view.heightAnchor.constraint(equalToConstant: view.bounds.height).isActive = true
-        let separator = separatorView(localizedString("Details"), origin: NSPoint(
-            x: 0,
-            y: self.detailsHeight-Constants.Popup.separatorHeight
-        ), width: self.frame.width)
-        let container: NSStackView = NSStackView(frame: NSRect(x: 0, y: 0, width: view.frame.width, height: separator.frame.origin.y))
+        let container: NSStackView = NSStackView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.detailsHeight-Constants.Popup.separatorHeight))
+        container.heightAnchor.constraint(equalToConstant: container.frame.height).isActive = true
         container.orientation = .vertical
         container.spacing = 0
         
@@ -331,17 +322,12 @@ internal class Popup: PopupWrapper {
             (self.sCoresColorView, _, self.sCoresField) = popupWithColorRow(container, color: self.sCoresColor, title: "\(localizedString("Super cores")):", value: "")
         }
         
-        view.addSubview(separator)
-        view.addSubview(container)
-        
-        return view
+        return CollapsibleSection(key: "\(self.title)_section_details", title: localizedString("Details"), content: container)
     }
     
     private func initFrequency() -> NSView {
-        let view: NSView = NSView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.frequencyHeight))
-        view.heightAnchor.constraint(equalToConstant: view.bounds.height).isActive = true
-        let separator = separatorView(localizedString("Frequency"), origin: NSPoint(x: 0, y: self.frequencyHeight-Constants.Popup.separatorHeight), width: self.frame.width)
-        let container: NSStackView = NSStackView(frame: NSRect(x: 0, y: 0, width: view.frame.width, height: separator.frame.origin.y))
+        let container: NSStackView = NSStackView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.frequencyHeight-Constants.Popup.separatorHeight))
+        container.heightAnchor.constraint(equalToConstant: container.frame.height).isActive = true
         container.orientation = .vertical
         container.spacing = 0
         
@@ -359,20 +345,13 @@ internal class Popup: PopupWrapper {
             }
         }
         
-        view.addSubview(separator)
-        view.addSubview(container)
-        
-        return view
+        return CollapsibleSection(key: "\(self.title)_section_frequency", title: localizedString("Frequency"), content: container)
     }
     
     private func initAverage() -> NSView {
         let view = NSStackView()
         view.orientation = .vertical
         view.spacing = Constants.Popup.spacing
-        
-        let separator = separatorView(localizedString("Average load"), width: self.frame.width)
-        view.addArrangedSubview(separator)
-        separator.widthAnchor.constraint(equalTo: view.widthAnchor).isActive = true
         
         let blocks = PopupValuesBlocks()
         self.average1Field = blocks.addBlock(title: localizedString("1 minute"))
@@ -381,7 +360,7 @@ internal class Popup: PopupWrapper {
         view.addArrangedSubview(blocks)
         blocks.widthAnchor.constraint(equalTo: view.widthAnchor).isActive = true
         
-        return view
+        return CollapsibleSection(key: "\(self.title)_section_average", title: localizedString("Average load"), content: view)
     }
     
     private func initProcesses() -> NSView {
@@ -392,19 +371,15 @@ internal class Popup: PopupWrapper {
             return v
         }
         
-        let view: NSView = NSView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.processesHeight))
-        view.heightAnchor.constraint(equalToConstant: view.bounds.height).isActive = true
-        let separator = separatorView(localizedString("Top processes"), origin: NSPoint(x: 0, y: self.processesHeight-Constants.Popup.separatorHeight), width: self.frame.width)
         let container: ProcessesView = ProcessesView(
-            frame: NSRect(x: 0, y: 0, width: self.frame.width, height: separator.frame.origin.y),
+            frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.processesHeight-Constants.Popup.separatorHeight),
             values: [(localizedString("Usage"), nil)],
             n: self.numberOfProcesses
         )
+        container.heightAnchor.constraint(equalToConstant: container.frame.height).isActive = true
         self.processes = container
         
-        view.addSubview(separator)
-        view.addSubview(container)
-        
+        let view = CollapsibleSection(key: "\(self.title)_section_processes", title: localizedString("Top processes"), content: container)
         self.processesView = view
         return view
     }

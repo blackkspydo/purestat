@@ -139,34 +139,36 @@ internal class Popup: PopupWrapper {
     }
     
     private func initChart() -> NSView {
-        let view = NSStackView()
-        view.orientation = .vertical
-        view.alignment = .centerX
-        view.spacing = Constants.Popup.spacing
-        
-        let separator = separatorView(localizedString("Usage history"), width: self.frame.width)
         let chart = LineChartView(scale: self.lineChartScale, fixedScale: self.lineChartFixedScale, history: self.chartHistory)
+        chart.heightAnchor.constraint(equalToConstant: self.chartHeight).isActive = true
         self.chart = chart
         
-        let memorySeparator = separatorView(localizedString("Memory usage history"), width: self.frame.width)
         let memoryChart = LineChartView(scale: .linear, history: self.memoryHistory)
         memoryChart.setToolTipFunc { value in
             Units(bytes: Int64(value.value)).getReadableMemory(style: .memory)
         }
+        memoryChart.heightAnchor.constraint(equalToConstant: self.chartHeight * 0.5).isActive = true
         self.memoryChart = memoryChart
         
-        view.addArrangedSubview(separator)
-        view.addArrangedSubview(chart)
-        view.addArrangedSubview(memorySeparator)
-        view.addArrangedSubview(memoryChart)
-        NSLayoutConstraint.activate([
-            separator.widthAnchor.constraint(equalTo: view.widthAnchor),
-            chart.widthAnchor.constraint(equalTo: view.widthAnchor, constant: -2),
-            chart.heightAnchor.constraint(equalToConstant: self.chartHeight),
-            memorySeparator.widthAnchor.constraint(equalTo: view.widthAnchor),
-            memoryChart.widthAnchor.constraint(equalTo: chart.widthAnchor),
-            memoryChart.heightAnchor.constraint(equalTo: chart.heightAnchor, multiplier: 0.5)
-        ])
+        // Charts sit 1pt in from each side, as they did before the sections folded.
+        func inset(_ chart: NSView) -> NSView {
+            let view = NSStackView(views: [chart])
+            view.orientation = .vertical
+            view.alignment = .centerX
+            view.edgeInsets.bottom = Constants.Popup.spacing
+            chart.widthAnchor.constraint(equalTo: view.widthAnchor, constant: -2).isActive = true
+            return view
+        }
+        
+        let view = NSStackView()
+        view.orientation = .vertical
+        view.spacing = 0
+        let usage = CollapsibleSection(key: "\(self.title)_section_history", title: localizedString("Usage history"), content: inset(chart))
+        let memory = CollapsibleSection(key: "\(self.title)_section_memoryHistory", title: localizedString("Memory usage history"), content: inset(memoryChart))
+        view.addArrangedSubview(usage)
+        view.addArrangedSubview(memory)
+        usage.widthAnchor.constraint(equalTo: view.widthAnchor).isActive = true
+        memory.widthAnchor.constraint(equalTo: view.widthAnchor).isActive = true
         
         return view
     }
@@ -179,19 +181,15 @@ internal class Popup: PopupWrapper {
             return v
         }
         
-        let view: NSView = NSView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.processesHeight))
-        view.heightAnchor.constraint(equalToConstant: self.processesHeight).isActive = true
-        let separator = separatorView(localizedString("Top processes"), origin: NSPoint(x: 0, y: self.processesHeight-Constants.Popup.separatorHeight), width: self.frame.width)
         let container: ProcessesView = ProcessesView(
-            frame: NSRect(x: 0, y: 0, width: self.frame.width, height: separator.frame.origin.y),
+            frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.processesHeight-Constants.Popup.separatorHeight),
             values: [(localizedString("Usage"), nil)],
             n: self.numberOfProcesses
         )
+        container.heightAnchor.constraint(equalToConstant: container.frame.height).isActive = true
         self.processes = container
         
-        view.addSubview(separator)
-        view.addSubview(container)
-        
+        let view = CollapsibleSection(key: "\(self.title)_section_processes", title: localizedString("Top processes"), content: container)
         self.processesView = view
         return view
     }

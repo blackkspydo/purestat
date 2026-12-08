@@ -116,16 +116,11 @@ internal class Popup: PopupWrapper {
         self.subviews.forEach({ $0.removeFromSuperview() })
         
         if !fans.isEmpty {
-            let separator = SeparatorView(
-                label: localizedString("Fans"),
-                button: PopupButton(toolTip: localizedString("Control"), state: self.fanControlState) { [weak self] in
-                    self?.toggleFanControl()
-                }
-            )
-            separator.widthAnchor.constraint(equalToConstant: Constants.Popup.width).isActive = true
-            self.addArrangedSubview(separator)
+            let control = PopupButton(toolTip: localizedString("Control"), state: self.fanControlState) { [weak self] in
+                self?.toggleFanControl()
+            }
             
-            let container = NSStackView()
+            let container = NSStackView(frame: NSRect(x: 0, y: 0, width: Constants.Popup.width, height: 0))
             container.orientation = .vertical
             container.spacing = Constants.Popup.spacing
             
@@ -147,7 +142,9 @@ internal class Popup: PopupWrapper {
                 }
             }
             
-            self.addArrangedSubview(container)
+            let section = CollapsibleSection(key: "\(self.title)_section_fans", title: localizedString("Fans"), button: control, content: container)
+            section.widthAnchor.constraint(equalToConstant: Constants.Popup.width).isActive = true
+            self.addArrangedSubview(section)
         }
         
         var types: [SensorType] = []
@@ -170,7 +167,9 @@ internal class Popup: PopupWrapper {
             filtered = filtered.filter{ $0.popupState }
             if filtered.isEmpty { return }
             
-            self.addArrangedSubview(separatorView(localizedString(typ.rawValue), width: Constants.Popup.width))
+            let container = NSStackView(frame: NSRect(x: 0, y: 0, width: Constants.Popup.width, height: 0))
+            container.orientation = .vertical
+            container.spacing = 0
             groups.forEach { (group: SensorGroup) in
                 filtered.filter{ $0.group == group }.forEach { (s: Sensor_p) in
                     let history = self.chartHistory[s.key] ?? LineChartData(capacity: 120)
@@ -178,10 +177,13 @@ internal class Popup: PopupWrapper {
                     let sensor = SensorView(s, width: Constants.Popup.width, history: history) { [weak self] in
                         self?.resizeToFitContent()
                     }
-                    self.addArrangedSubview(sensor)
+                    container.addArrangedSubview(sensor)
                     self.list[s.key] = sensor
                 }
             }
+            let section = CollapsibleSection(key: "\(self.title)_section_\(typ.rawValue)", title: localizedString(typ.rawValue), content: container)
+            section.widthAnchor.constraint(equalToConstant: Constants.Popup.width).isActive = true
+            self.addArrangedSubview(section)
         }
         
         self.resizeToFitContent()

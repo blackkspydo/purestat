@@ -52,6 +52,7 @@ internal class Popup: PopupWrapper {
     private var dnsServersField: ValueField? = nil
     
     private var addressView: NSStackView? = nil
+    private var addressSection: NSView? = nil
     private var localIPField: ValueField? = nil
     private var publicIPv4Field: ValueField? = nil
     private var publicIPv6Field: ValueField? = nil
@@ -138,15 +139,15 @@ internal class Popup: PopupWrapper {
     
     public override func loadContent() {
         self.addSection(self.initDashboard())
-        self.addArrangedSubview(self.initChart())
-        self.addArrangedSubview(self.initConnectivityChart())
-        self.addArrangedSubview(self.initDetails())
-        self.addArrangedSubview(self.initInterface())
-        self.addArrangedSubview(self.initAddress())
-        self.addArrangedSubview(self.initProcesses())
+        self.addSection(self.initChart())
+        self.addSection(self.initConnectivityChart())
+        self.addSection(self.initDetails())
+        self.addSection(self.initInterface())
+        self.addSection(self.initAddress())
+        self.addSection(self.initProcesses())
         
         if !self.publicIPState {
-            self.addressView?.removeFromSuperview()
+            self.addressSection?.removeFromSuperview()
         }
         
         self.resizeToFitContent()
@@ -179,6 +180,7 @@ internal class Popup: PopupWrapper {
         self.dnsServersView = nil
         self.dnsServersField = nil
         self.addressView = nil
+        self.addressSection = nil
         self.localIPField = nil
         self.publicIPv4Field = nil
         self.publicIPv6Field = nil
@@ -269,13 +271,11 @@ internal class Popup: PopupWrapper {
     }
     
     private func initChart() -> NSView {
-        let view: NSView = NSView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: 90 + Constants.Popup.separatorHeight))
+        let view: NSView = NSView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: 90))
         view.heightAnchor.constraint(equalToConstant: view.bounds.height).isActive = true
         
-        let separator = separatorView(localizedString("Usage history"), origin: NSPoint(x: 0, y: 90), width: self.frame.width)
-        
         let chart = NetworkChartView(
-            frame: NSRect(x: 0, y: 1, width: view.frame.width, height: separator.frame.origin.y - 2),
+            frame: NSRect(x: 0, y: 1, width: view.frame.width, height: 90 - 2),
             num: self.chartHistory, reversedOrder: self.reverseOrderState, outColor: self.uploadColor, inColor: self.downloadColor,
             scale: self.chartScale,
             fixedScale: Double(self.chartFixedScaleSize.toBytes(self.chartFixedScale)),
@@ -284,25 +284,20 @@ internal class Popup: PopupWrapper {
         chart.setBase(self.base)
         chart.setSpeedUnit(self.speedUnit)
         self.chart = chart
-        
-        view.addSubview(separator)
         view.addSubview(chart)
         
-        return view
+        return CollapsibleSection(key: "\(self.title)_section_history", title: localizedString("Usage history"), content: view)
     }
     
     private func initConnectivityChart() -> NSView {
-        let view: NSView = NSView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: 30 + Constants.Popup.separatorHeight))
+        let view: NSView = NSView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: 30))
         view.heightAnchor.constraint(equalToConstant: view.bounds.height).isActive = true
-        let separator = separatorView(localizedString("Connectivity history"), origin: NSPoint(x: 0, y: 30), width: self.frame.width)
         
-        let chart = GridChartView(frame: NSRect(x: 0, y: 1, width: view.frame.width, height: separator.frame.origin.y - 2), grid: (30, 3), history: self.connectivityHistory)
+        let chart = GridChartView(frame: NSRect(x: 0, y: 1, width: view.frame.width, height: 30 - 2), grid: (30, 3), history: self.connectivityHistory)
         self.connectivityChart = chart
-        
-        view.addSubview(separator)
         view.addSubview(chart)
         
-        return view
+        return CollapsibleSection(key: "\(self.title)_section_connectivity", title: localizedString("Connectivity history"), content: view)
     }
     
     private func initDetails() -> NSView {
@@ -310,12 +305,9 @@ internal class Popup: PopupWrapper {
         view.orientation = .vertical
         view.spacing = 0
         
-        view.addArrangedSubview(SeparatorView(
-            label: localizedString("Details"),
-            button: PopupButton(toolTip: localizedString("Reset"), icon: "arrow.clockwise") { [weak self] in
-                self?.resetTotalNetworkUsage()
-            }
-        ))
+        let reset = PopupButton(toolTip: localizedString("Reset"), icon: "arrow.clockwise") { [weak self] in
+            self?.resetTotalNetworkUsage()
+        }
         
         let totalUpload = popupWithColorRow(view, color: self.uploadColor, title: "\(localizedString("Total upload")):", value: "0")
         let totalDownload = popupWithColorRow(view, color: self.downloadColor, title: "\(localizedString("Total download")):", value: "0")
@@ -328,7 +320,7 @@ internal class Popup: PopupWrapper {
         self.totalDownloadLabel = totalDownload.1
         self.totalDownloadField = totalDownload.2
         
-        return view
+        return CollapsibleSection(key: "\(self.title)_section_details", title: localizedString("Details"), button: reset, content: view)
     }
     
     private func initInterface() -> NSView {
@@ -336,12 +328,9 @@ internal class Popup: PopupWrapper {
         view.orientation = .vertical
         view.spacing = 0
         
-        view.addArrangedSubview(SeparatorView(
-            label: localizedString("Interface"),
-            button: PopupButton(toolTip: localizedString("Details"), state: self.interfaceDetailsState) { [weak self] in
-                self?.toggleInterfaceDetails()
-            }
-        ))
+        let more = PopupButton(toolTip: localizedString("Details"), state: self.interfaceDetailsState) { [weak self] in
+            self?.toggleInterfaceDetails()
+        }
         
         let ssid = popupRow(view, title: "\(localizedString("Network")):", value: localizedString("Unknown"))
         
@@ -380,7 +369,7 @@ internal class Popup: PopupWrapper {
         }
         
         self.interfaceView = view
-        return view
+        return CollapsibleSection(key: "\(self.title)_section_interface", title: localizedString("Interface"), button: more, content: view)
     }
     
     private func initAddress() -> NSView {
@@ -388,12 +377,9 @@ internal class Popup: PopupWrapper {
         view.orientation = .vertical
         view.spacing = 0
         
-        view.addArrangedSubview(SeparatorView(
-            label: localizedString("Address"),
-            button: PopupButton(toolTip: localizedString("Refresh"), icon: "arrow.clockwise") { [weak self] in
-                self?.refreshPublicIP()
-            }
-        ))
+        let refresh = PopupButton(toolTip: localizedString("Refresh"), icon: "arrow.clockwise") { [weak self] in
+            self?.refreshPublicIP()
+        }
         
         self.localIPField = popupRow(view, title: "\(localizedString("Local IP")):", value: localizedString("Unknown")).1
         
@@ -418,24 +404,29 @@ internal class Popup: PopupWrapper {
         ipV6.2.removeFromSuperview()
         
         self.addressView = view
-        return view
+        let section = CollapsibleSection(key: "\(self.title)_section_address", title: localizedString("Address"), button: refresh, content: view)
+        self.addressSection = section
+        return section
     }
     
     private func initProcesses() -> NSView {
-        let view: NSView = NSView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.processesHeight))
-        view.heightAnchor.constraint(equalToConstant: view.bounds.height).isActive = true
-        self.processesView = view
-        guard self.numberOfProcesses != 0 else { return view }
+        guard self.numberOfProcesses != 0 else {
+            let view = NSView()
+            view.heightAnchor.constraint(equalToConstant: 0).isActive = true
+            self.processesView = view
+            return view
+        }
         
-        let separator = separatorView(localizedString("Top processes"), origin: NSPoint(x: 0, y: self.processesHeight-Constants.Popup.separatorHeight), width: self.frame.width)
         let container: ProcessesView = ProcessesView(
-            frame: NSRect(x: 0, y: 0, width: self.frame.width, height: separator.frame.origin.y),
+            frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.processesHeight-Constants.Popup.separatorHeight),
             values: [(localizedString("Downloading"), self.downloadColor), (localizedString("Uploading"), self.uploadColor)],
             n: self.numberOfProcesses
         )
+        container.heightAnchor.constraint(equalToConstant: container.frame.height).isActive = true
         self.processes = container
-        view.addSubview(separator)
-        view.addSubview(container)
+        
+        let view = CollapsibleSection(key: "\(self.title)_section_processes", title: localizedString("Top processes"), content: container)
+        self.processesView = view
         return view
     }
     
@@ -449,7 +440,7 @@ internal class Popup: PopupWrapper {
             self.processesView?.removeFromSuperview()
             self.processesView = nil
             self.processes = nil
-            self.addArrangedSubview(self.initProcesses())
+            self.addSection(self.initProcesses())
             self.processesCache.initialized = false
             self.resizeToFitContent()
         })
@@ -849,9 +840,9 @@ internal class Popup: PopupWrapper {
         
         DispatchQueue.main.async(execute: {
             if !self.publicIPState {
-                self.addressView?.removeFromSuperview()
-            } else if let view = self.addressView {
-                self.insertArrangedSubview(view, at: 4)
+                self.addressSection?.removeFromSuperview()
+            } else if let view = self.addressSection {
+                self.addSection(view, at: 4)
             }
             self.resizeToFitContent()
         })
