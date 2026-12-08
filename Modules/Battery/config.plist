@@ -22,7 +22,7 @@
 			<key>Default</key>
 			<false/>
 			<key>Label</key>
-			<false/>
+			<true/>
 			<key>Title</key>
 			<string>BAT</string>
 			<key>Color</key>
