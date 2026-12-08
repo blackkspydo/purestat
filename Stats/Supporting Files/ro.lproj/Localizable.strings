@@ -132,12 +132,12 @@
 
 // Alerts
 "New version available" = "Versiune nouă disponibilă";
-"Click to install the new version of Stats" = "Click aici pentru a instala noua versiune Stats";
+"Click to install the new version of Stats" = "Click aici pentru a instala noua versiune PureStats";
 "Successfully updated" = "Actualizat cu succes";
-"Stats was updated to v" = "Stats a fost actualizat la v%0";
+"Stats was updated to v" = "PureStats a fost actualizat la v%0";
 "Reset settings text" = "Toate setările aplicației vor fi resetate și aplicația va fi repornită. Sunteți sigur că doriți să faceți acest lucru?"; // gemma4:31b
 "Deregister text" = "Calculatorul va fi dezînregistrat din System Stats și veți fi deconectat. Sunteți sigur că doriți să faceți acest lucru?"; // gemma4:31b-it-qat
-"Support text" = "Vă mulțumim pentru utilizarea Stats!\n\n Menținerea și îmbunătățirea acestui proiect open-source necesită timp și resurse. Sprijinul dumneavoastră ne ajută să continuăm să oferim o aplicație gratuită și fiabilă pentru toată lumea.\n\nDacă Stats vă este util, vă rugăm să luați în considerare posibilitatea de a face o contribuție. Fiecare bănuț ajută!";
+"Support text" = "Vă mulțumim pentru utilizarea PureStats!\n\n Menținerea și îmbunătățirea acestui proiect open-source necesită timp și resurse. Sprijinul dumneavoastră ne ajută să continuăm să oferim o aplicație gratuită și fiabilă pentru toată lumea.\n\nDacă PureStats vă este util, vă rugăm să luați în considerare posibilitatea de a face o contribuție. Fiecare bănuț ajută!";
 
 // Settings
 "Open Activity Monitor" = "Deschide Monitorul de Activitate";
@@ -197,7 +197,7 @@
 "Display" = "Ecran"; // translategemma:4b
 
 // Update
-"The latest version of Stats installed" = "Cea mai recentă versiune de Stats instalată";
+"The latest version of Stats installed" = "Cea mai recentă versiune de PureStats instalată";
 "Downloading..." = "Se descarcă...";
 "Installing..." = "Se instalează..."; // qwen3.8:27b
 "Updating..." = "Se actualizează..."; // qwen3.8:27b

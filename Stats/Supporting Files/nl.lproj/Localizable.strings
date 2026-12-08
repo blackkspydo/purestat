@@ -104,7 +104,7 @@
 "Enable" = "Inschakelen"; // qwen3.8:27b
 
 // Setup
-"Stats Setup" = "Stats Installatie";
+"Stats Setup" = "PureStats Installatie";
 "Previous" = "Vorige"; // translategemma:4b
 "Previous page" = "Vorige pagina"; // translategemma:4b
 "Next" = "Volgende"; // translategemma:4b
@@ -132,12 +132,12 @@
 
 // Alerts
 "New version available" = "Nieuwe versie beschikbaar";
-"Click to install the new version of Stats" = "Klik om de nieuwe versie van Stats te installeren";
+"Click to install the new version of Stats" = "Klik om de nieuwe versie van PureStats te installeren";
 "Successfully updated" = "Succesvol bijgewerkt";
-"Stats was updated to v" = "Stats is bijgewerkt naar v%0";
+"Stats was updated to v" = "PureStats is bijgewerkt naar v%0";
 "Reset settings text" = "Alle applicatie instellingen worden gereset en de applicatie wordt opnieuw opgestart. Weet je zeker dat je dit wilt doen?";
 "Deregister text" = "De computer wordt afgemeld bij System Stats en je wordt uitgelogd. Weet je zeker dat je dit wilt doen?"; // gemma4:31b-it-qat
-"Support text" = "Bedankt voor het gebruik van Stats! Het onderhouden en verbeteren van dit open-source project kost tijd en middelen. Als je Stats nuttig vindt, overweeg dan alsjeblieft om een bijdrage te leveren. Alle beetjes helpen!";
+"Support text" = "Bedankt voor het gebruik van PureStats! Het onderhouden en verbeteren van dit open-source project kost tijd en middelen. Als je PureStats nuttig vindt, overweeg dan alsjeblieft om een bijdrage te leveren. Alle beetjes helpen!";
 
 // Settings
 "Open Activity Monitor" = "Open Activiteitenweergave";
@@ -168,7 +168,7 @@
 "Export settings" = "Exporteer instellingen";
 "Reset settings" = "Instellingen resetten"; // gemma4:31b
 "Pause the Stats" = "Pauzeer de Stats"; // gemma4:31b
-"Resume the Stats" = "Hervat de Stats";
+"Resume the Stats" = "Hervat de PureStats";
 "Combined modules" = "Gecombineerde modules"; // translategemma:4b
 "App icon" = "Appicoon";
 "Mini bars" = "Minibalken";
@@ -197,7 +197,7 @@
 "Display" = "Scherm"; // gemma4:31b
 
 // Update
-"The latest version of Stats installed" = "De laatste versie van Stats is geïnstalleerd.";
+"The latest version of Stats installed" = "De laatste versie van PureStats is geïnstalleerd.";
 "Downloading..." = "Aan het downloaden...";
 "Installing..." = "Installeren..."; // qwen3.8:27b
 "Updating..." = "Bijwerken..."; // qwen3.8:27b

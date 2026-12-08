@@ -132,9 +132,9 @@
 
 // Alerts
 "New version available" = "גרסא חדשה זמינה";
-"Click to install the new version of Stats" = "לחץ כדי להתקין את גרסת ה-Stats החדשה";
+"Click to install the new version of Stats" = "לחץ כדי להתקין את גרסת ה-PureStats החדשה";
 "Successfully updated" = "עודכן בהצלחה";
-"Stats was updated to v" = "Stats עודכן לגרסה v%0";
+"Stats was updated to v" = "PureStats עודכן לגרסה v%0";
 "Reset settings text" = "?כל הגדרות התוכנה יתאפסו והתוכנה תופעל מחדש. האם אתם בטוחים שאתם רוצים לעשות את זה";
 "Deregister text" = "המחשב יבוטל רישומו מ-System Stats ותתנתק מהמערכת. האם אתה בטוח שברצונך לעשות זאת?"; // gemma4:31b-it-qat
 "Support text" = "תודה על השימוש בסטטיסטיקה!\n\n תחזוקה ושיפור של פרויקט קוד פתוח זה דורש זמן ומשאבים. התמיכה שלך עוזרת לנו להמשיך לספק אפליקציה חינמית ומהימנה לכולם.\n\nאם אתה מוצא שסטטיסטיקות מועילות, שקול לתרום. כל טיפה עוזרת!";
@@ -197,7 +197,7 @@
 "Display" = "תצוגה"; // translategemma:4b
 
 // Update
-"The latest version of Stats installed" = "גרסת ה-Stats האחרונה מותקנת";
+"The latest version of Stats installed" = "גרסת ה-PureStats האחרונה מותקנת";
 "Downloading..." = "...מוריד";
 "Installing..." = "מתקין..."; // qwen3.8:27b
 "Updating..." = "מעדכן..."; // qwen3.8:27b

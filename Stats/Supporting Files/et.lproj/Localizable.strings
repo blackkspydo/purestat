@@ -104,7 +104,7 @@
 "Enable" = "Luba"; // qwen3.8:27b
 
 // Setup
-"Stats Setup" = "Stats seadistamine";
+"Stats Setup" = "PureStats seadistamine";
 "Previous" = "Eelmine";
 "Previous page" = "Eelmine leht";
 "Next" = "Järgmine";
@@ -128,16 +128,16 @@
 "Check for a new version every month (once a month)" = "Kontrolli uut versiooni iga kuu (üks kord kuus)";
 "Never check for updates (not recommended)" = "Ära kunagi kontrolli värskendusi (pole soovitatav)";
 "The configuration is completed" = "Seadistamine on lõpetatud";
-"finish_setup_message" = "Kõik on paika pandud! \n Stats on avatud lähtekoodiga tööriist, see on tasuta ja jääb alati tasuta. \n Kui teile meeldib, saate projekti toetada, see on alati teretulnud!";
+"finish_setup_message" = "Kõik on paika pandud! \n PureStats on avatud lähtekoodiga tööriist, see on tasuta ja jääb alati tasuta. \n Kui teile meeldib, saate projekti toetada, see on alati teretulnud!";
 
 // Alerts
 "New version available" = "Uus versioon on saadaval";
 "Click to install the new version of Stats" = "Klõpsa Statsi uue versiooni installimiseks";
 "Successfully updated" = "Edukalt värskendatud";
-"Stats was updated to v" = "Stats värskendati versioonile %0";
+"Stats was updated to v" = "PureStats värskendati versioonile %0";
 "Reset settings text" = "Kõik rakenduse seaded lähtestatakse ja rakendus taaskäivitatakse. Kas olete kindel, et soovite seda teha?";
 "Deregister text" = "Arvuti deregistreeritakse System Statsist ja teid logitakse välja. Kas olete kindel, et soovite seda teha?"; // gemma4:31b-it-qat
-"Support text" = "Täname teid Statsi kasutamise eest!\n\n Selle avatud lähtekoodiga projekti hooldamine ja täiustamine nõuab aega ja ressursse. Teie toetus aitab meil jätkuvalt pakkuda kõigile tasuta ja usaldusväärset rakendust.\n\nJa kui Stats on teie arvates kasulik, siis palun kaaluge panuse andmist. Iga väike summa aitab!";
+"Support text" = "Täname teid Statsi kasutamise eest!\n\n Selle avatud lähtekoodiga projekti hooldamine ja täiustamine nõuab aega ja ressursse. Teie toetus aitab meil jätkuvalt pakkuda kõigile tasuta ja usaldusväärset rakendust.\n\nJa kui PureStats on teie arvates kasulik, siis palun kaaluge panuse andmist. Iga väike summa aitab!";
 
 // Settings
 "Open Activity Monitor" = "Ava aktiivsusmonitor";
@@ -167,8 +167,8 @@
 "Import settings" = "Impordi seaded";
 "Export settings" = "Ekspordi seaded";
 "Reset settings" = "Lähtesta seaded";
-"Pause the Stats" = "Peata Stats";
-"Resume the Stats" = "Jätka Stats";
+"Pause the Stats" = "Peata PureStats";
+"Resume the Stats" = "Jätka PureStats";
 "Combined modules" = "Kombineeritud moodulid";
 "App icon" = "Rakenduse ikoon";
 "Mini bars" = "Miniribad";

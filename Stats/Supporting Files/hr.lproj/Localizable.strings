@@ -104,15 +104,15 @@
 "Enable" = "Omogući"; // qwen3.8:27b
 
 // Setup
-"Stats Setup" = "Postavljanje programa Stats";
+"Stats Setup" = "Postavljanje programa PureStats";
 "Previous" = "Prethodna";
 "Previous page" = "Prethodna stranica";
 "Next" = "Sljedeća";
 "Next page" = "Sljedeća stranica";
 "Finish" = "Završi";
 "Finish setup" = "Završi postavljanje";
-"Welcome to Stats" = "Dobrodošli u Stats";
-"welcome_message" = "Hvala što koristiš Stats, besplatni program otvorenog koda za praćenje macOS sustava u traci izbornika.";
+"Welcome to Stats" = "Dobrodošli u PureStats";
+"welcome_message" = "Hvala što koristiš PureStats, besplatni program otvorenog koda za praćenje macOS sustava u traci izbornika.";
 "Select preset" = "Odaberi predestavku"; // gemma4:31b
 "select_preset_message" = "Odaberite početni skup modula. Sve možete kasnije prilagoditi u Postavkama."; // gemma4:31b
 "Default" = "Zadano"; // gemma4:31b
@@ -128,16 +128,16 @@
 "Check for a new version every month (once a month)" = "Traži nove verzije svaki mjesec (jednom mjesečno)";
 "Never check for updates (not recommended)" = "Nikada nemoj tražiti nove verzije (ne preporučuje se)";
 "The configuration is completed" = "Konfiguracija je završena";
-"finish_setup_message" = "Sve je postavljeno! \n Stats je alat otvorenog koda, besplatan je i uvijek će takav biti. \n Ako ti se program sviđa, možeš podržati projekt. Zahvalni smo za svaku vrstu podrške!!";
+"finish_setup_message" = "Sve je postavljeno! \n PureStats je alat otvorenog koda, besplatan je i uvijek će takav biti. \n Ako ti se program sviđa, možeš podržati projekt. Zahvalni smo za svaku vrstu podrške!!";
 
 // Alerts
 "New version available" = "Dostupna je nova verzija";
-"Click to install the new version of Stats" = "Pritisni za instaliranje nove verzije programa Stats";
+"Click to install the new version of Stats" = "Pritisni za instaliranje nove verzije programa PureStats";
 "Successfully updated" = "Aktualiziranje je uspjelo";
-"Stats was updated to v" = "Stats je aktualiziran na v%0";
+"Stats was updated to v" = "PureStats je aktualiziran na v%0";
 "Reset settings text" = "Sve postavke programa će se resetirati i program će se ponovo pokrenuti. Stvarno to želiš učiniti?";
 "Deregister text" = "Računalo će biti odregistrirano iz System Statsa i bit ćete odjavljeni. Jeste li sigurni da to želite učiniti?"; // gemma4:31b-it-qat
-"Support text" = "Hvala vam što koristite Stats!\n\nOdržavanje i poboljšanje ovog projekta otvorenog koda zahtijeva vrijeme i resurse. Vaša nam podrška pomaže da nastavimo pružati besplatnu i pouzdanu aplikaciju za sve.\n\nAko smatrate da je Stats koristan, razmislite o davanju doprinosa. Svako malo pomaže!";
+"Support text" = "Hvala vam što koristite PureStats!\n\nOdržavanje i poboljšanje ovog projekta otvorenog koda zahtijeva vrijeme i resurse. Vaša nam podrška pomaže da nastavimo pružati besplatnu i pouzdanu aplikaciju za sve.\n\nAko smatrate da je PureStats koristan, razmislite o davanju doprinosa. Svako malo pomaže!";
 
 // Settings
 "Open Activity Monitor" = "Otvori program „Praćenje aktivnosti”";
@@ -197,7 +197,7 @@
 "Display" = "Zaslon"; // gemma4:31b
 
 // Update
-"The latest version of Stats installed" = "Instalirana je najnovija verzija programa Stats";
+"The latest version of Stats installed" = "Instalirana je najnovija verzija programa PureStats";
 "Downloading..." = "Preuzimanje...";
 "Installing..." = "Instaliranje..."; // qwen3.8:27b
 "Updating..." = "Ažuriranje..."; // qwen3.8:27b

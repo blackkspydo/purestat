@@ -104,15 +104,15 @@
 "Enable" = "Engedélyezés"; // qwen3.8:27b
 
 // Setup
-"Stats Setup" = "A Stats beállítása";
+"Stats Setup" = "A PureStats beállítása";
 "Previous" = "Előző";
 "Previous page" = "Előző oldal";
 "Next" = "Következő";
 "Next page" = "Következő oldal";
 "Finish" = "Befejezés";
 "Finish setup" = "Beállítás befejezése";
-"Welcome to Stats" = "Üdvözlünk a Stats programban";
-"welcome_message" = "Köszönjük, hogy a Stats programot használod, ami egy ingyenes, nyílt forráskódú, macOS rendszer monitorozó alkalmazás a menüsorodba.";
+"Welcome to Stats" = "Üdvözlünk a PureStats programban";
+"welcome_message" = "Köszönjük, hogy a PureStats programot használod, ami egy ingyenes, nyílt forráskódú, macOS rendszer monitorozó alkalmazás a menüsorodba.";
 "Select preset" = "Válasszon előbeállítást"; // gemma4:31b
 "select_preset_message" = "Válasszon egy kezdő modulkészletet. Mindent később testreszabhat a Beállításokban."; // gemma4:31b
 "Default" = "Alapértelmezett"; // gemma4:31b
@@ -128,16 +128,16 @@
 "Check for a new version every month (once a month)" = "Új verzió keresése minden hónapban (havi egyszer)";
 "Never check for updates (not recommended)" = "Ne keressen frissítéseket (nem ajánlott)";
 "The configuration is completed" = "A konfiguráció befejezve";
-"finish_setup_message" = "Minden beállítva!\nA Stats egy nyílt forráskódú eszköz, ami ingyenes és az is marad.\nHa hasznosnak találod, támogathatod a fejlesztését, mindig nagyra értékeljük!";
+"finish_setup_message" = "Minden beállítva!\nA PureStats egy nyílt forráskódú eszköz, ami ingyenes és az is marad.\nHa hasznosnak találod, támogathatod a fejlesztését, mindig nagyra értékeljük!";
 
 // Alerts
 "New version available" = "Új verzió érhető el";
-"Click to install the new version of Stats" = "Kattintson a Stats új verziójának telepítéséhez";
+"Click to install the new version of Stats" = "Kattintson a PureStats új verziójának telepítéséhez";
 "Successfully updated" = "Sikeres frissítés";
-"Stats was updated to v" = "A Stats sikeresen frissítve lett a(z) v%0 verzióra";
+"Stats was updated to v" = "A PureStats sikeresen frissítve lett a(z) v%0 verzióra";
 "Reset settings text" = "Minden alkalmazásbeállítás alaphelyzetbe fog állni, és az alkalmazás újra fog indulni. Biztosan ezt szeretné?";
 "Deregister text" = "A gépet törlik a System Stats regisztrációjából, és kijelentkeztetik. Biztosan szeretné ezt megtenni?"; // gemma4:31b-it-qat
-"Support text" = "Köszönjük, hogy használja a Stats-t!\n\n A nyílt forráskódú projekt fenntartása és fejlesztése időt és erőforrásokat igényel. Az Ön támogatása segít nekünk abban, hogy továbbra is ingyenes és megbízható alkalmazást nyújtsunk mindenkinek.\n\nHa hasznosnak találja a Stats-t, kérjük, fontolja meg, hogy hozzájáruljon. Minden kis aprócska összeg segít!";
+"Support text" = "Köszönjük, hogy használja a PureStats-t!\n\n A nyílt forráskódú projekt fenntartása és fejlesztése időt és erőforrásokat igényel. Az Ön támogatása segít nekünk abban, hogy továbbra is ingyenes és megbízható alkalmazást nyújtsunk mindenkinek.\n\nHa hasznosnak találja a PureStats-t, kérjük, fontolja meg, hogy hozzájáruljon. Minden kis aprócska összeg segít!";
 
 // Settings
 "Open Activity Monitor" = "Tevékenységfigyelő megnyitása";
@@ -167,8 +167,8 @@
 "Import settings" = "Beállítások importálása"; // gemma4:31b
 "Export settings" = "Beállítások exportálása"; // gemma4:31b
 "Reset settings" = "Beállítások alaphelyzetbe állítása";
-"Pause the Stats" = "Stats felfüggesztése";
-"Resume the Stats" = "Stats folytatása";
+"Pause the Stats" = "PureStats felfüggesztése";
+"Resume the Stats" = "PureStats folytatása";
 "Combined modules" = "Egyesített modulok";
 "App icon" = "Alkalmazásikon";
 "Mini bars" = "Mini oszlopok";
@@ -197,7 +197,7 @@
 "Display" = "Kijelző"; // gemma4:31b
 
 // Update
-"The latest version of Stats installed" = "A Stats legújabb verziója van telepítve";
+"The latest version of Stats installed" = "A PureStats legújabb verziója van telepítve";
 "Downloading..." = "Letöltés...";
 "Installing..." = "Telepítés..."; // qwen3.8:27b
 "Updating..." = "Frissítés..."; // qwen3.8:27b

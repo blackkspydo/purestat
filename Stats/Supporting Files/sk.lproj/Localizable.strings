@@ -104,15 +104,15 @@
 "Enable" = "Povoliť"; // qwen3.8:27b
 
 // Setup
-"Stats Setup" = "Nastavenie Stats";
+"Stats Setup" = "Nastavenie PureStats";
 "Previous" = "Späť";
 "Previous page" = "Predchádzajúca strana";
 "Next" = "Ďalej";
 "Next page" = "Ďalšia strana";
 "Finish" = "Dokončiť";
 "Finish setup" = "Dokončiť nastavenie";
-"Welcome to Stats" = "Vitajte v Stats";
-"welcome_message" = "Ďakujeme, že používate Stats, bezplatný open source monitor systému macOS.";
+"Welcome to Stats" = "Vitajte v PureStats";
+"welcome_message" = "Ďakujeme, že používate PureStats, bezplatný open source monitor systému macOS.";
 "Select preset" = "Vybrať prednastavenie"; // gemma4:31b
 "select_preset_message" = "Vyberte si počiatočnú súpravu modulov. Všetko si môžete neskôr prispôsobiť v Nastaveniach."; // gemma4:31b
 "Default" = "Predvolené"; // gemma4:31b
@@ -128,16 +128,16 @@
 "Check for a new version every month (once a month)" = "Kontrola novej verzie každý mesiac (raz mesačne)";
 "Never check for updates (not recommended)" = "Nikdy nekontrolovať aktualizácie (neodporúča sa)";
 "The configuration is completed" = "Konfigurácia je dokončená";
-"finish_setup_message" = "Všetko je pripravené! \n Stats je open source nástroj, který je zadarmo a vždy bude. \n Ak sa vám páči, môžete projekt podporiť, ceníme si to!";
+"finish_setup_message" = "Všetko je pripravené! \n PureStats je open source nástroj, který je zadarmo a vždy bude. \n Ak sa vám páči, môžete projekt podporiť, ceníme si to!";
 
 // Alerts
 "New version available" = "Je k dispozícii nová verzia";
-"Click to install the new version of Stats" = "Inštalovať novú verziu Stats";
+"Click to install the new version of Stats" = "Inštalovať novú verziu PureStats";
 "Successfully updated" = "Úspešne aktualizované";
-"Stats was updated to v" = "Stats bol aktualizovaný na v%0";
+"Stats was updated to v" = "PureStats bol aktualizovaný na v%0";
 "Reset settings text" = "Všetky nastavenia aplikácie budú zresetované a aplikácia bude reštartovaná. Ste si istý, že chcete pokračovať?";
 "Deregister text" = "Počítač bude odregistrovaný zo System Stats a vy budete odhlásení. Ste si istí, že to chcete urobiť?"; // gemma4:31b-it-qat
-"Support text" = "Ďakujeme, že používate Stats!\n\n Udržiavanie a zlepšovanie tohto open-source projektu si vyžaduje čas a zdroje. Vaša podpora nám pomáha pokračovať v poskytovaní bezplatnej a spoľahlivej aplikácie pre každého.\n\nAk považujete Stats za užitočné, zvážte prosím možnosť prispieť. Každý malý kúsok pomôže!";
+"Support text" = "Ďakujeme, že používate PureStats!\n\n Udržiavanie a zlepšovanie tohto open-source projektu si vyžaduje čas a zdroje. Vaša podpora nám pomáha pokračovať v poskytovaní bezplatnej a spoľahlivej aplikácie pre každého.\n\nAk považujete PureStats za užitočné, zvážte prosím možnosť prispieť. Každý malý kúsok pomôže!";
 
 // Settings
 "Open Activity Monitor" = "Otvoriť Monitor aktivity";
@@ -167,8 +167,8 @@
 "Import settings" = "Importovať nastavenia"; // gemma4:31b
 "Export settings" = "Exportovať nastavenia"; // gemma4:31b
 "Reset settings" = "Obnoviť nastavenia";
-"Pause the Stats" = "Pozastaviť Stats";
-"Resume the Stats" = "Obnoviť Stats";
+"Pause the Stats" = "Pozastaviť PureStats";
+"Resume the Stats" = "Obnoviť PureStats";
 "Combined modules" = "Kombinovať moduly";
 "App icon" = "Ikona aplikácie";
 "Mini bars" = "Malé stĺpce";
@@ -197,7 +197,7 @@
 "Display" = "Displej"; // gemma4:31b
 
 // Update
-"The latest version of Stats installed" = "Bola nainštalovaná najnovšia verzia Stats";
+"The latest version of Stats installed" = "Bola nainštalovaná najnovšia verzia PureStats";
 "Downloading..." = "Sťahovanie...";
 "Installing..." = "Inštalácia..."; // qwen3.8:27b
 "Updating..." = "Aktualizovanie..."; // qwen3.8:27b

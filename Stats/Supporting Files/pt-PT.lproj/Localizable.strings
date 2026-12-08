@@ -104,15 +104,15 @@
 "Enable" = "Ativar"; // qwen3.8:27b
 
 // Setup
-"Stats Setup" = "Configurações do Stats";
+"Stats Setup" = "Configurações do PureStats";
 "Previous" = "Anterior";
 "Previous page" = "Página anterior";
 "Next" = "Próximo";
 "Next page" = "Próxima página";
 "Finish" = "Terminar";
 "Finish setup" = "Terminar a configuração";
-"Welcome to Stats" = "Bem-vindo ao Stats";
-"welcome_message" = "Obrigado por usar o Stats, um monitor de sistema macOS open source grátis para a tua barra de menus.";
+"Welcome to Stats" = "Bem-vindo ao PureStats";
+"welcome_message" = "Obrigado por usar o PureStats, um monitor de sistema macOS open source grátis para a tua barra de menus.";
 "Select preset" = "Selecionar predefinição"; // gemma4:31b
 "select_preset_message" = "Escolha um conjunto inicial de módulos. Pode personalizar tudo mais tarde nas Definições."; // gemma4:31b
 "Default" = "Predefinido"; // gemma4:31b
@@ -128,16 +128,16 @@
 "Check for a new version every month (once a month)" = "Verificar se há novas atualizações uma vez por mês (uma vez por mês)";
 "Never check for updates (not recommended)" = "Nunca verificar se há novas atualizações (não recomendado)";
 "The configuration is completed" = "A configuração está completa";
-"finish_setup_message" = "Está tudo configurado! \n O Stats é uma ferramenta de código aberto, é gratuito e sempre será. \n Se gostas, podes apoiar o projeto, és sempre bem-vindo!";
+"finish_setup_message" = "Está tudo configurado! \n O PureStats é uma ferramenta de código aberto, é gratuito e sempre será. \n Se gostas, podes apoiar o projeto, és sempre bem-vindo!";
 
 // Alerts
 "New version available" = "Nova versão disponível";
-"Click to install the new version of Stats" = "Clique para instalar a nova versão do Stats";
+"Click to install the new version of Stats" = "Clique para instalar a nova versão do PureStats";
 "Successfully updated" = "Atualização feita com sucesso";
-"Stats was updated to v" = "Stats foi atualizado para v%0";
+"Stats was updated to v" = "PureStats foi atualizado para v%0";
 "Reset settings text" = "Todas as configurações da aplicação serão restabelecidas e a aplicação será reiniciada. Tens a certeza que queres fazer isso?";
 "Deregister text" = "O computador será desregistado do System Stats e a sua sessão será encerrada. Tem a certeza de que pretende fazer isto?"; // gemma4:31b-it-qat
-"Support text" = "Obrigado por utilizar o Stats!\n\nA manutenção e melhoria deste projeto de código aberto requer tempo e recursos. O seu apoio ajuda-nos a continuar a fornecer uma aplicação gratuita e fiável para todos.\n\nSe considera o Stats útil, por favor considere fazer uma contribuição. Cada pedacinho ajuda!";
+"Support text" = "Obrigado por utilizar o PureStats!\n\nA manutenção e melhoria deste projeto de código aberto requer tempo e recursos. O seu apoio ajuda-nos a continuar a fornecer uma aplicação gratuita e fiável para todos.\n\nSe considera o PureStats útil, por favor considere fazer uma contribuição. Cada pedacinho ajuda!";
 
 // Settings
 "Open Activity Monitor" = "Abrir Monitor de Atividades";
@@ -167,8 +167,8 @@
 "Import settings" = "Importar definições"; // gemma4:31b
 "Export settings" = "Exportar definições"; // gemma4:31b
 "Reset settings" = "Restabelecer as definições";
-"Pause the Stats" = "Pausar o Stats";
-"Resume the Stats" = "Resumir o Stats";
+"Pause the Stats" = "Pausar o PureStats";
+"Resume the Stats" = "Resumir o PureStats";
 "Combined modules" = "Módulos combinados";
 "App icon" = "Ícone da aplicação";
 "Mini bars" = "Minibarras";
@@ -197,7 +197,7 @@
 "Display" = "Ecrã"; // gemma4:31b
 
 // Update
-"The latest version of Stats installed" = "A versão mais recente do Stats instalada";
+"The latest version of Stats installed" = "A versão mais recente do PureStats instalada";
 "Downloading..." = "Descarregando...";
 "Installing..." = "A instalar..."; // qwen3.8:27b
 "Updating..." = "A atualizar..."; // qwen3.8:27b

@@ -104,7 +104,7 @@
 "Enable" = "사용"; // qwen3.8:27b
 
 // Setup
-"Stats Setup" = "Stats 설정";
+"Stats Setup" = "PureStats 설정";
 "Previous" = "이전";
 "Previous page" = "이전 페이지";
 "Next" = "다음";
@@ -132,7 +132,7 @@
 
 // Alerts
 "New version available" = "새로운 버전을 이용할 수 있습니다";
-"Click to install the new version of Stats" = "클릭하여 새 버전의 Stats 설치";
+"Click to install the new version of Stats" = "클릭하여 새 버전의 PureStats 설치";
 "Successfully updated" = "성공적으로 업데이트되었습니다";
 "Stats was updated to v" = "Stats가 v%0 버전으로 업데이트되었습니다";
 "Reset settings text" = "모든 애플리케이션 설정이 재설정되고 다시 시작됩니다. 계속 진행하시겠습니까?";
@@ -167,8 +167,8 @@
 "Import settings" = "설정 불러오기";
 "Export settings" = "설정 내보내기";
 "Reset settings" = "설정 초기화";
-"Pause the Stats" = "Stats 일시정지";
-"Resume the Stats" = "Stats 재개";
+"Pause the Stats" = "PureStats 일시정지";
+"Resume the Stats" = "PureStats 재개";
 "Combined modules" = "전체 모듈";
 "App icon" = "앱 아이콘";
 "Mini bars" = "미니 막대";

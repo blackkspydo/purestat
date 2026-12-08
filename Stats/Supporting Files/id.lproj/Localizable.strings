@@ -132,12 +132,12 @@
 
 // Alerts
 "New version available" = "Versi baru tersedia";
-"Click to install the new version of Stats" = "Klik untuk memasang versi baru dari Stats";
+"Click to install the new version of Stats" = "Klik untuk memasang versi baru dari PureStats";
 "Successfully updated" = "Pembaruan berhasil";
-"Stats was updated to v" = "Stats telah diperbarui ke v%0";
+"Stats was updated to v" = "PureStats telah diperbarui ke v%0";
 "Reset settings text" = "Semua pengaturan aplikasi akan diatur ulang, dan aplikasi akan mengulang kembali. Anda yakin untuk melakukan ini?";
 "Deregister text" = "Komputer akan dideregistrasi dari System Stats dan Anda akan keluar. Apakah Anda yakin ingin melakukan ini?"; // gemma4:31b-it-qat
-"Support text" = "Terima kasih telah menggunakan Stats!\n\nMemelihara dan meningkatkan proyek sumber terbuka ini membutuhkan waktu dan sumber daya. Dukungan Anda membantu kami untuk terus menyediakan aplikasi yang gratis dan dapat diandalkan untuk semua orang.\n\nJika Anda merasa Stats bermanfaat, mohon pertimbangkan untuk memberikan kontribusi. Setiap hal kecil akan sangat membantu!";
+"Support text" = "Terima kasih telah menggunakan PureStats!\n\nMemelihara dan meningkatkan proyek sumber terbuka ini membutuhkan waktu dan sumber daya. Dukungan Anda membantu kami untuk terus menyediakan aplikasi yang gratis dan dapat diandalkan untuk semua orang.\n\nJika Anda merasa PureStats bermanfaat, mohon pertimbangkan untuk memberikan kontribusi. Setiap hal kecil akan sangat membantu!";
 
 // Settings
 "Open Activity Monitor" = "Buka Monitor Aktivitas";
@@ -197,7 +197,7 @@
 "Display" = "Layar"; // gemma4:31b
 
 // Update
-"The latest version of Stats installed" = "Versi terbaru dari Stats telah dipasang";
+"The latest version of Stats installed" = "Versi terbaru dari PureStats telah dipasang";
 "Downloading..." = "Mengunduh...";
 "Installing..." = "Menginstal..."; // qwen3.8:27b
 "Updating..." = "Memperbarui..."; // qwen3.8:27b

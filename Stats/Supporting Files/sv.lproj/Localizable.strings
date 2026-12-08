@@ -104,15 +104,15 @@
 "Enable" = "Aktivera"; // qwen3.8:27b
 
 // Setup
-"Stats Setup" = "Stats-installation";
+"Stats Setup" = "PureStats-installation";
 "Previous" = "Föregående";
 "Previous page" = "Föregående sida";
 "Next" = "Nästa";
 "Next page" = "Nästa sida";
 "Finish" = "Avsluta";
 "Finish setup" = "Avsluta installationen";
-"Welcome to Stats" = "Välkommen till Stats";
-"welcome_message" = "Tack för att du använder Stats, ett gratis macOS-systemövervakningsverktyg med öppen källkod för din menyrad.";
+"Welcome to Stats" = "Välkommen till PureStats";
+"welcome_message" = "Tack för att du använder PureStats, ett gratis macOS-systemövervakningsverktyg med öppen källkod för din menyrad.";
 "Select preset" = "Välj förinställning"; // gemma4:31b
 "select_preset_message" = "Välj en startuppsättning av moduler. Du kan anpassa allt senare i Inställningar."; // gemma4:31b
 "Default" = "Standard"; // gemma4:31b
@@ -128,16 +128,16 @@
 "Check for a new version every month (once a month)" = "Kontrollera efter en ny version varje månad (en gång i månaden)";
 "Never check for updates (not recommended)" = "Kontrollera aldrig efter uppdateringar (rekommenderas inte)";
 "The configuration is completed" = "Konfigurationen är slutförd";
-"finish_setup_message" = "Allt är inställt! \n Stats är ett verktyg med öppen källkod, det är gratis och kommer alltid att vara det. \n Om du gillar det kan du stödja projektet, det uppskattas alltid!";
+"finish_setup_message" = "Allt är inställt! \n PureStats är ett verktyg med öppen källkod, det är gratis och kommer alltid att vara det. \n Om du gillar det kan du stödja projektet, det uppskattas alltid!";
 
 // Alerts
 "New version available" = "Ny version tillgänglig";
-"Click to install the new version of Stats" = "Klicka för att installera den nya versionen av Stats";
+"Click to install the new version of Stats" = "Klicka för att installera den nya versionen av PureStats";
 "Successfully updated" = "Uppdateringen lyckades";
-"Stats was updated to v" = "Stats uppdaterades till v%0";
+"Stats was updated to v" = "PureStats uppdaterades till v%0";
 "Reset settings text" = "Alla programinställningar kommer att återställas och programmet startas om. Är du säker på att du vill göra detta?";
 "Deregister text" = "Maskinen kommer att avregistreras från System Stats och du kommer att loggas ut. Är du säker på att du vill göra detta?"; // gemma4:31b-it-qat
-"Support text" = "Tack för att du använder Stats!\n\n Att underhålla och förbättra detta projekt med öppen källkod tar tid och resurser. Ditt stöd hjälper oss att fortsätta tillhandahålla en gratis och tillförlitlig applikation för alla.\n\nOm du tycker att Stats är användbart kan du överväga att ge ett bidrag. Varje liten bit hjälper!";
+"Support text" = "Tack för att du använder PureStats!\n\n Att underhålla och förbättra detta projekt med öppen källkod tar tid och resurser. Ditt stöd hjälper oss att fortsätta tillhandahålla en gratis och tillförlitlig applikation för alla.\n\nOm du tycker att PureStats är användbart kan du överväga att ge ett bidrag. Varje liten bit hjälper!";
 
 // Settings
 "Open Activity Monitor" = "Öppna Aktivitetsövervakaren";
@@ -167,8 +167,8 @@
 "Import settings" = "Importera inställningar";
 "Export settings" = "Exportera inställningar";
 "Reset settings" = "Återställ inställningar";
-"Pause the Stats" = "Pausa Stats";
-"Resume the Stats" = "Återuppta Stats";
+"Pause the Stats" = "Pausa PureStats";
+"Resume the Stats" = "Återuppta PureStats";
 "Combined modules" = "Kombinerade moduler";
 "App icon" = "Appikon";
 "Mini bars" = "Ministaplar";
@@ -197,7 +197,7 @@
 "Display" = "Skärm"; // gemma4:31b
 
 // Update
-"The latest version of Stats installed" = "Den senaste versionen av Stats är installerad";
+"The latest version of Stats installed" = "Den senaste versionen av PureStats är installerad";
 "Downloading..." = "Laddar ner...";
 "Installing..." = "Installerar..."; // qwen3.8:27b
 "Updating..." = "Uppdaterar..."; // qwen3.8:27b
