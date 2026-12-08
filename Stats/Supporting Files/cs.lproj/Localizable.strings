@@ -104,15 +104,15 @@
 "Enable" = "Povolit"; // qwen3.8:27b
 
 // Setup
-"Stats Setup" = "Nastavení Stats";
+"Stats Setup" = "Nastavení PureStats";
 "Previous" = "Zpět";
 "Previous page" = "Předchozí strana";
 "Next" = "Dále";
 "Next page" = "Další strana";
 "Finish" = "Dokončit";
 "Finish setup" = "Dokončit nastavení";
-"Welcome to Stats" = "Vítejte ve Stats";
-"welcome_message" = "Děkujeme, že používáte Stats, bezplatný open source monitor systému macOS pro lištu menu.";
+"Welcome to Stats" = "Vítejte ve PureStats";
+"welcome_message" = "Děkujeme, že používáte PureStats, bezplatný open source monitor systému macOS pro lištu menu.";
 "Select preset" = "Vybrat přednastavení"; // gemma4:31b
 "select_preset_message" = "Vyberte si počáteční sadu modulů. Vše si můžete později přizpůsobit v Nastavení."; // gemma4:31b
 "Default" = "Výchozí"; // gemma4:31b
@@ -132,12 +132,12 @@
 
 // Alerts
 "New version available" = "Nová verze k dispozici";
-"Click to install the new version of Stats" = "Klikněte pro instalaci nové verze Stats";
+"Click to install the new version of Stats" = "Klikněte pro instalaci nové verze PureStats";
 "Successfully updated" = "Úspěšně aktualizováno";
-"Stats was updated to v" = "Stats byly aktualizovány na v%0";
+"Stats was updated to v" = "PureStats byly aktualizovány na v%0";
 "Reset settings text" = "Všechna nastavení aplikace budou resetována a aplikace bude restartována. Jste si jisti, že to chcete udělat?";
 "Deregister text" = "Počítač bude odregistrován ze System Stats a vy budete odhlášeni. Jste si jisti, že to chcete udělat?"; // gemma4:31b-it-qat
-"Support text" = "Děkujeme, že používáte Stats!\n\n Udržování a zlepšování tohoto open-source projektu vyžaduje čas a zdroje. Vaše podpora nám pomáhá nadále poskytovat bezplatnou a spolehlivou aplikaci pro každého.\n\nPokud vám Stats pomáhají, zvažte prosím možnost přispět. Každý malý kousek pomůže!";
+"Support text" = "Děkujeme, že používáte PureStats!\n\n Udržování a zlepšování tohoto open-source projektu vyžaduje čas a zdroje. Vaše podpora nám pomáhá nadále poskytovat bezplatnou a spolehlivou aplikaci pro každého.\n\nPokud vám PureStats pomáhají, zvažte prosím možnost přispět. Každý malý kousek pomůže!";
 
 // Settings
 "Open Activity Monitor" = "Otevřít Monitor aktivity";
@@ -167,8 +167,8 @@
 "Import settings" = "Importovat nastavení"; // gemma4:31b
 "Export settings" = "Exportovat nastavení"; // gemma4:31b
 "Reset settings" = "Resetovat nastavení";
-"Pause the Stats" = "Pozastavit Stats";
-"Resume the Stats" = "Obnovit Stats";
+"Pause the Stats" = "Pozastavit PureStats";
+"Resume the Stats" = "Obnovit PureStats";
 "Combined modules" = "Kombinace modulů";
 "App icon" = "Ikona aplikace";
 "Mini bars" = "Malé sloupce";
@@ -197,7 +197,7 @@
 "Display" = "Displej"; // gemma4:31b
 
 // Update
-"The latest version of Stats installed" = "Byla nainstalována nejnovější verze Stats";
+"The latest version of Stats installed" = "Byla nainstalována nejnovější verze PureStats";
 "Downloading..." = "Stahování...";
 "Installing..." = "Instalace..."; // qwen3.8:27b
 "Updating..." = "Aktualizace..."; // qwen3.8:27b

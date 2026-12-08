@@ -190,6 +190,11 @@ public class PopupWindow: NSPanel, NSWindowDelegate {
         self.delegate = self
     }
     
+    /// Puts content that was shown elsewhere back into this window.
+    internal func reattach(_ view: Popup_p) {
+        self.viewController.setup(title: self.title, view: view)
+    }
+    
     /// Popover material and the standard headline size, for popups laid out as cards.
     public func useSystemStyle() {
         self.viewController.useSystemStyle()
@@ -483,6 +488,7 @@ internal class PopupView: NSView {
 internal class HeaderView: NSStackView {
     private var titleView: NSTextField? = nil
     private var activityButton: NSButton?
+    private var menuBarButton: NSButton?
     private var dragStart: NSEvent?
     
     private var title: String = ""
@@ -549,14 +555,31 @@ internal class HeaderView: NSStackView {
         settings.isBordered = false
         settings.action = #selector(self.openSettings)
         settings.target = self
-        settings.toolTip = localizedString("Open module")
+        settings.toolTip = localizedString("Settings")
         settings.focusRingType = .none
+        
+        let menuBar = NSButtonWithPadding()
+        menuBar.frame = CGRect(x: 0, y: 0, width: 24, height: self.frame.height)
+        menuBar.horizontalPadding = activity.frame.height - 24
+        menuBar.bezelStyle = .regularSquare
+        menuBar.translatesAutoresizingMaskIntoConstraints = false
+        menuBar.imageScaling = .scaleNone
+        menuBar.contentTintColor = .lightGray
+        menuBar.isBordered = false
+        menuBar.action = #selector(self.showMenuBarMenu)
+        menuBar.target = self
+        menuBar.focusRingType = .none
+        self.menuBarButton = menuBar
+        self.updateMenuBarButton()
         
         self.addArrangedSubview(activity)
         self.addArrangedSubview(title)
+        self.addArrangedSubview(menuBar)
         self.addArrangedSubview(settings)
         
-        self.sideWidth = activity.intrinsicContentSize.width + settings.intrinsicContentSize.width
+        NotificationCenter.default.addObserver(self, selector: #selector(self.updateMenuBarButton), name: .toggleOneView, object: nil)
+        
+        self.sideWidth = activity.intrinsicContentSize.width + menuBar.intrinsicContentSize.width + settings.intrinsicContentSize.width
         let titleWidth = title.widthAnchor.constraint(equalToConstant: self.frame.width - self.sideWidth)
         titleWidth.isActive = true
         self.titleWidth = titleWidth
@@ -564,6 +587,10 @@ internal class HeaderView: NSStackView {
     
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+    
+    deinit {
+        NotificationCenter.default.removeObserver(self, name: .toggleOneView, object: nil)
     }
     
     override var mouseDownCanMoveWindow: Bool { false }
@@ -651,6 +678,34 @@ internal class HeaderView: NSStackView {
     @objc func openSettings() {
         (self.window as? PopupWindow)?.dismissIfUnlocked()
         NotificationCenter.default.post(name: .toggleSettings, object: nil, userInfo: ["module": self.title])
+    }
+    
+    @objc private func updateMenuBarButton() {
+        self.menuBarButton?.image = iconFromSymbol(name: "menubar.rectangle", scale: .large)
+        self.menuBarButton?.toolTip = localizedString("Menu bar")
+    }
+    
+    /// Both ways of showing the modules in the menu bar, by name, with the current one ticked.
+    @objc private func showMenuBarMenu(_ sender: NSButton) {
+        let combined = MenuBarItems.combined
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        [(title: "Separate menu bar items", one: false), (title: "One menu bar item", one: true)].forEach { option in
+            let item = NSMenuItem(title: localizedString(option.title), action: #selector(self.setMenuBarItems), keyEquivalent: "")
+            item.target = self
+            item.tag = option.one ? 1 : 0
+            item.state = option.one == combined ? .on : .off
+            menu.addItem(item)
+        }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.isFlipped ? sender.bounds.height + 4 : -4), in: sender)
+    }
+    
+    @objc private func setMenuBarItems(_ sender: NSMenuItem) {
+        let combined = sender.tag == 1
+        guard combined != MenuBarItems.combined else { return }
+        // The item this popup hangs from is about to be replaced, so the popup goes with it.
+        (self.window as? PopupWindow)?.setIsVisible(false)
+        MenuBarItems.setCombined(combined)
     }
     
     @objc private func closePopup() {

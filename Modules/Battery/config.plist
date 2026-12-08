@@ -22,15 +22,17 @@
 			<key>Default</key>
 			<false/>
 			<key>Label</key>
-			<false/>
+			<true/>
 			<key>Title</key>
 			<string>BAT</string>
+			<key>Symbol</key>
+			<string>battery.75percent</string>
 			<key>Color</key>
 			<string>monochrome</string>
 			<key>Preview</key>
 			<dict>
 				<key>Label</key>
-				<false/>
+				<true/>
 				<key>Title</key>
 				<string>BAT</string>
 				<key>Value</key>

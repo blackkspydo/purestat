@@ -21,6 +21,17 @@ internal class UsageReader: Reader<Battery_Usage> {
     private var usage: Battery_Usage = Battery_Usage()
     private let readLock = NSLock()
     
+    // The backlight power key moved between chip generations.
+    private static let displayPowerKey: String? = {
+        guard let platform = SystemKit.shared.device.platform, platform != .intel else { return nil }
+        if platform == .a18Pro { return "PBwo" }
+        switch platform.generation {
+        case 6: return "PBLR"
+        case 5: return "PBwo"
+        default: return "PDBR"
+        }
+    }()
+    
     public override func setup() {
         self.defaultInterval = 5
     }
@@ -171,6 +182,11 @@ internal class UsageReader: Reader<Battery_Usage> {
             self.usage.batteryPower = isARM ? (SMC.shared.getValue("PPBR") ?? calculatedPower) : calculatedPower
         }
         self.usage.adapterPower = SMC.shared.getValue("PDTR") ?? 0
+        if isARM {
+            self.usage.systemPower = SMC.shared.getValue("PSTR")
+            self.usage.chipPower = SMC.shared.getValue("PSVR")
+            self.usage.displayPower = Self.displayPowerKey.flatMap { SMC.shared.getValue($0) }
+        }
         self.usage.adapterVoltage = 0
         if !self.usage.isBatteryPowered, let adapterDetails = self.getAdapterDetails() {
             self.usage.adapterVoltage = Double(adapterDetails["AdapterVoltage"] as? Int ?? 0) / 1000

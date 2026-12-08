@@ -46,6 +46,9 @@ internal class Popup: PopupWrapper {
     }
     
     private weak var disks: NSStackView?
+    private weak var chartSection: NSView?
+    private weak var detailsSection: NSView?
+    private weak var disksSection: NSView?
     private var diskViews: [DiskView] {
         self.disks?.arrangedSubviews.compactMap { $0 as? DiskView } ?? []
     }
@@ -171,39 +174,33 @@ internal class Popup: PopupWrapper {
     }
     
     private func initChart() -> NSView {
-        let view: NSView = NSView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: 90 + Constants.Popup.separatorHeight))
+        let view: NSView = NSView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: 90))
         view.heightAnchor.constraint(equalToConstant: view.bounds.height).isActive = true
         
-        let separator = separatorView(localizedString("Usage history"), origin: NSPoint(x: 0, y: 90), width: self.frame.width)
-        
         let chart = NetworkChartView(
-            frame: NSRect(x: 0, y: 1, width: view.frame.width, height: separator.frame.origin.y - 2),
+            frame: NSRect(x: 0, y: 1, width: view.frame.width, height: 90 - 2),
             num: self.chartHistory, outColor: self.writeColor, inColor: self.readColor, history: self.activityHistory
         )
         self.chart = chart
-        view.isHidden = self.mainDiskID == nil
-        
-        view.addSubview(separator)
         view.addSubview(chart)
         
-        return view
+        let section = CollapsibleSection(key: "\(self.title)_section_history", title: localizedString("Usage history"), content: view)
+        section.isHidden = self.mainDiskID == nil
+        self.chartSection = section
+        return section
     }
     
     private func initDetails() -> NSView {
         let view = NSStackView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: 0))
         view.orientation = .vertical
         view.spacing = 0
-        view.isHidden = true
         
-        view.addArrangedSubview(SeparatorView(
-            label: localizedString("Details"),
-            button: PopupButton(toolTip: localizedString("Disk details"), state: self.detailsState) { [weak self] in
-                guard let self else { return }
-                self.detailsState.toggle()
-                self.details?.setExpanded(self.detailsState)
-                self.resizeToFitContent()
-            }
-        ))
+        let button = PopupButton(toolTip: localizedString("Disk details"), state: self.detailsState) { [weak self] in
+            guard let self else { return }
+            self.detailsState.toggle()
+            self.details?.setExpanded(self.detailsState)
+            self.resizeToFitContent()
+        }
         
         let details = DetailsView(width: self.frame.width)
         details.setExpanded(self.detailsState)
@@ -213,39 +210,41 @@ internal class Popup: PopupWrapper {
         view.addArrangedSubview(details)
         self.details = details
         
-        return view
+        let section = CollapsibleSection(key: "\(self.title)_section_details", title: localizedString("Details"), button: button, content: view)
+        section.isHidden = true
+        self.detailsSection = section
+        return section
     }
     
     private func initDisks() -> NSView {
-        let view = NSStackView()
+        let view = NSStackView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: 0))
         view.orientation = .vertical
         view.spacing = Constants.Popup.margins
-        
-        let separator = separatorView(localizedString("Disks"), width: self.frame.width)
-        view.addArrangedSubview(separator)
-        separator.widthAnchor.constraint(equalTo: view.widthAnchor).isActive = true
-        
         self.disks = view
-        return view
+        
+        let section = CollapsibleSection(key: "\(self.title)_section_disks", title: localizedString("Disks"), content: view)
+        self.disksSection = section
+        return section
     }
     
     private func initProcesses() -> NSView {
-        let view: NSView = NSView(frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.processesHeight))
-        view.heightAnchor.constraint(equalToConstant: view.frame.height).isActive = true
-        self.processesView = view
-        guard self.numberOfProcesses != 0 else { return view }
+        guard self.numberOfProcesses != 0 else {
+            let view = NSView()
+            view.heightAnchor.constraint(equalToConstant: 0).isActive = true
+            self.processesView = view
+            return view
+        }
         
-        let separator = separatorView(localizedString("Top processes"), origin: NSPoint(x: 0, y: self.processesHeight-Constants.Popup.separatorHeight), width: self.frame.width)
         let container: ProcessesView = ProcessesView(
-            frame: NSRect(x: 0, y: 0, width: self.frame.width, height: separator.frame.origin.y),
+            frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.processesHeight-Constants.Popup.separatorHeight),
             values: [(localizedString("Usage"), nil)],
             n: self.numberOfProcesses
         )
+        container.heightAnchor.constraint(equalToConstant: container.frame.height).isActive = true
         self.processes = container
         
-        view.addSubview(separator)
-        view.addSubview(container)
-        
+        let view = CollapsibleSection(key: "\(self.title)_section_processes", title: localizedString("Top processes"), content: container)
+        self.processesView = view
         return view
     }
     
@@ -266,9 +265,9 @@ internal class Popup: PopupWrapper {
         if self.settingsLoaded { self.updateSettings(value) }
         guard self.contentLoaded, let disks = self.disks else { return }
         
-        self.chart?.superview?.isHidden = mainDiskID == nil
+        self.chartSection?.isHidden = mainDiskID == nil
         let selectedDisk = value.first(where: { $0.uuid == mainDiskID })
-        self.details?.superview?.isHidden = selectedDisk == nil
+        self.detailsSection?.isHidden = selectedDisk == nil
         if let selectedDisk {
             self.details?.update(details: selectedDisk)
         }
@@ -284,7 +283,7 @@ internal class Popup: PopupWrapper {
         self.updateDashboardActivity()
         
         let drives = value.array.filter { $0.uuid != mainDiskID && $0.popupState }
-        disks.isHidden = drives.isEmpty
+        self.disksSection?.isHidden = drives.isEmpty
         defer {
             self.resizeToFitContent()
             self.lastList = value.array.compactMap{ $0.uuid }

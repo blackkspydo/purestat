@@ -104,15 +104,15 @@
 "Enable" = "Activer"; // qwen3.8:27b
 
 // Setup
-"Stats Setup" = "Configuration de Stats";
+"Stats Setup" = "Configuration de PureStats";
 "Previous" = "Précédent";
 "Previous page" = "Page précédente";
 "Next" = "Suivant";
 "Next page" = "Page suivante";
 "Finish" = "Terminer";
 "Finish setup" = "Terminer la configuration";
-"Welcome to Stats" = "Bienvenue sur Stats";
-"welcome_message" = "Merci d'utiliser Stats, un moniteur système open source gratuit pour la barre de menus de macOS.";
+"Welcome to Stats" = "Bienvenue sur PureStats";
+"welcome_message" = "Merci d'utiliser PureStats, un moniteur système open source gratuit pour la barre de menus de macOS.";
 "Select preset" = "Sélectionner le préréglage"; // gemma4:31b
 "select_preset_message" = "Choisissez un ensemble de modules de départ. Vous pourrez tout personnaliser plus tard dans les Réglages."; // gemma4:31b
 "Default" = "Par défaut"; // gemma4:31b
@@ -128,16 +128,16 @@
 "Check for a new version every month (once a month)" = "Vérifier s'il existe une nouvelle version tous les mois (une fois par mois)";
 "Never check for updates (not recommended)" = "Ne jamais vérifier les mises à jour (non recommandé)";
 "The configuration is completed" = "La configuration est terminée";
-"finish_setup_message" = "Tout est prêt !\n Stats est un outil open source, gratuit et le restera toujours.\n Si vous appréciez ce projet, vous pouvez le soutenir, cela sera toujours apprécié !";
+"finish_setup_message" = "Tout est prêt !\n PureStats est un outil open source, gratuit et le restera toujours.\n Si vous appréciez ce projet, vous pouvez le soutenir, cela sera toujours apprécié !";
 
 // Alerts
 "New version available" = "Nouvelle version disponible";
-"Click to install the new version of Stats" = "Cliquez pour installer la nouvelle version de Stats";
+"Click to install the new version of Stats" = "Cliquez pour installer la nouvelle version de PureStats";
 "Successfully updated" = "Mise à jour effectuée avec succès";
-"Stats was updated to v" = "Stats a été mis à jour à la version %0";
+"Stats was updated to v" = "PureStats a été mis à jour à la version %0";
 "Reset settings text" = "Tous les paramètres de l'application seront réinitialisés et l'application redémarrera. Êtes-vous sûr de vouloir continuer ?";
 "Deregister text" = "L'ordinateur sera désenregistré de System Stats et vous serez déconnecté. Êtes-vous sûr de vouloir faire cela ?"; // gemma4:31b-it-qat
-"Support text" = "Merci d'utiliser Stats !\nLa maintenance et l'amélioration de ce projet open source nécessitent du temps et des ressources. Votre soutien nous aide à continuer à fournir une application gratuite et fiable pour tout le monde.\nSi vous trouvez Stats utile, veuillez envisager de faire une contribution. Chaque petit geste compte !";
+"Support text" = "Merci d'utiliser PureStats !\nLa maintenance et l'amélioration de ce projet open source nécessitent du temps et des ressources. Votre soutien nous aide à continuer à fournir une application gratuite et fiable pour tout le monde.\nSi vous trouvez PureStats utile, veuillez envisager de faire une contribution. Chaque petit geste compte !";
 
 // Settings
 "Open Activity Monitor" = "Ouvrir le Moniteur d'activité";
@@ -167,8 +167,8 @@
 "Import settings" = "Importer les paramètres";
 "Export settings" = "Exporter les paramètres";
 "Reset settings" = "Réinitialiser les paramètres";
-"Pause the Stats" = "Mettre Stats en pause";
-"Resume the Stats" = "Reprendre Stats";
+"Pause the Stats" = "Mettre PureStats en pause";
+"Resume the Stats" = "Reprendre PureStats";
 "Combined modules" = "Modules combinés";
 "App icon" = "Icône de l’application";
 "Mini bars" = "Mini-barres";
@@ -197,7 +197,7 @@
 "Display" = "Écran"; // gemma4:31b
 
 // Update
-"The latest version of Stats installed" = "La dernière version de Stats est installée";
+"The latest version of Stats installed" = "La dernière version de PureStats est installée";
 "Downloading..." = "Téléchargement en cours...";
 "Installing..." = "Installation en cours..."; // qwen3.8:27b
 "Updating..." = "Mise à jour..."; // qwen3.8:27b

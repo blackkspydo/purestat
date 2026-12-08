@@ -103,7 +103,6 @@ open class Window: NSStackView {
     private var oneViewBtn: NSSwitch?
     
     private let noWidgetsView: EmptyView = EmptyView(msg: localizedString("No available widgets to configure"))
-    private let noPopupSettingsView: EmptyView = EmptyView(msg: localizedString("No options to configure for the popup in this module"))
     private let noNotificationsView: EmptyView = EmptyView(msg: localizedString("No notifications available in this module"))
     
     private var globalOneView: Bool {
@@ -296,14 +295,18 @@ open class Window: NSStackView {
             return view
         }
         
+        // A tab only shows when there is something in it.
+        let popupView = self.isPopupSettingsAvailable ? self.popupSettings?.settings() : nil
+        let hasNotifications = self.isNotificationsSettingsAvailable && self.notificationsSettings != nil
+        
         var labels: [String] = [
             localizedString("Module"),
             localizedString("Widgets")
         ]
-        if self.isPopupSettingsAvailable {
+        if popupView != nil {
             labels.append(localizedString("Popup"))
         }
-        if self.isNotificationsSettingsAvailable {
+        if hasNotifications {
             labels.append(localizedString("Notifications"))
         }
         
@@ -344,20 +347,20 @@ open class Window: NSStackView {
         }()
         tabView.addTabViewItem(widgetTab)
         
-        if self.isPopupSettingsAvailable {
+        if let popupView {
             let popupTab: NSTabViewItem = NSTabViewItem()
             popupTab.label = localizedString("Popup")
             popupTab.view = {
                 let view = ScrollableStackView(frame: tabView.frame)
                 view.stackView.spacing = 0
                 self.popupSettingsContainer = view.stackView
-                self.loadPopupSettings()
+                view.stackView.addArrangedSubview(popupView)
                 return view
             }()
             tabView.addTabViewItem(popupTab)
         }
         
-        if self.isNotificationsSettingsAvailable {
+        if hasNotifications {
             let notificationsTab: NSTabViewItem = NSTabViewItem()
             notificationsTab.label = localizedString("Notifications")
             notificationsTab.view = {
@@ -398,6 +401,10 @@ open class Window: NSStackView {
         self.widgetSettingsContainer?.subviews.forEach{ $0.removeFromSuperview() }
         let list = self.widgets.filter({ $0.isActive && $0.type != .label })
         
+        // With nothing to set for the widgets in the menu bar, their tab cannot be chosen.
+        if self.segmentedControl?.segmentCount ?? 0 > 1 {
+            self.segmentedControl?.setEnabled(!list.isEmpty, forSegment: 1)
+        }
         guard !list.isEmpty else {
             self.widgetSettingsContainer?.addArrangedSubview(self.noWidgetsView)
             return
@@ -420,16 +427,6 @@ open class Window: NSStackView {
                 image: list[i].image,
                 settingsView: list[i].item.settings()
             ))
-        }
-    }
-    
-    private func loadPopupSettings() {
-        self.popupSettingsContainer?.subviews.forEach{ $0.removeFromSuperview() }
-        
-        if let settingsView = self.popupSettings, let view = settingsView.settings() {
-            self.popupSettingsContainer?.addArrangedSubview(view)
-        } else {
-            self.popupSettingsContainer?.addArrangedSubview(self.noPopupSettingsView)
         }
     }
     
@@ -710,10 +707,7 @@ private class WidgetPreview: NSStackView {
         super.init(frame: NSRect(x: 0, y: 0, width: 0, height: Constants.Widget.height))
         
         self.wantsLayer = true
-        self.layer?.cornerRadius = 2
-        self.layer?.borderColor = NSColor(red: 221/255, green: 221/255, blue: 221/255, alpha: 1).cgColor
-        self.layer?.borderWidth = 1
-        self.layer?.backgroundColor = NSColor.white.cgColor
+        self.layer?.cornerRadius = 3
         
         self.identifier = NSUserInterfaceItemIdentifier(rawValue: type.rawValue)
         self.setAccessibilityElement(true)
@@ -724,14 +718,13 @@ private class WidgetPreview: NSStackView {
         self.alignment = .centerY
         self.spacing = 0
         
-        self.imageView.image = isActive ? self.rgbImage : self.grayImage
-        self.imageView.alphaValue = isActive ? 1 : 0.75
         if type == .icon {
             self.imageView.imageScaling = .scaleNone
             self.imageView.contentTintColor = .black
         }
         
         self.addArrangedSubview(self.imageView)
+        self.applyStyle(hover: false)
         
         self.addTrackingArea(NSTrackingArea(
             rect: NSRect(
@@ -758,24 +751,27 @@ private class WidgetPreview: NSStackView {
     fileprivate func status(_ newState: Bool) {
         self.state = newState
         self.stateCallback(newState)
-        self.imageView.image = newState ? self.rgbImage : self.grayImage
-        self.imageView.alphaValue = newState ? 1 : 0.8
+        self.applyStyle(hover: false)
+    }
+    
+    /// Shown widgets look like a selected chip; hidden ones fade back until hovered.
+    private func applyStyle(hover: Bool) {
+        let visible = self.state || hover
+        self.imageView.image = visible ? self.rgbImage : self.grayImage
+        self.imageView.alphaValue = self.state ? 1 : (hover ? 0.8 : 0.4)
+        self.layer?.backgroundColor = self.state ? NSColor.white.cgColor : NSColor.white.withAlphaComponent(hover ? 0.5 : 0.15).cgColor
+        self.layer?.borderColor = self.state ? NSColor.controlAccentColor.cgColor : NSColor.separatorColor.cgColor
+        self.layer?.borderWidth = self.state ? 2 : 1
     }
     
     override func mouseEntered(with: NSEvent) {
         NSCursor.pointingHand.set()
-        if !self.state {
-            self.imageView.image = self.rgbImage
-            self.imageView.alphaValue = 0.9
-        }
+        self.applyStyle(hover: true)
     }
     
     override func mouseExited(with: NSEvent) {
         NSCursor.arrow.set()
-        if !self.state {
-            self.imageView.image = self.grayImage
-            self.imageView.alphaValue = 0.8
-        }
+        self.applyStyle(hover: false)
     }
 }
 

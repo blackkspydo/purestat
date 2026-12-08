@@ -264,6 +264,9 @@ public class Remote: Module {
         self.setReaders([self.dataReader])
     }
     
+    // It needs an account with the original project's cloud service, which this app does not offer.
+    public override func isAvailable() -> Bool { false }
+    
     deinit {
         NotificationCenter.default.removeObserver(self, name: .remoteState, object: nil)
     }

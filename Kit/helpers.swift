@@ -2498,6 +2498,257 @@ public class SeparatorView: NSStackView {
     }
 }
 
+/// A popup section that folds its content under a clickable header. Whether it is open is remembered under `key`.
+public final class CollapsibleSection: NSStackView {
+    public let content: NSView
+    
+    public init(key: String, title: String, expandedByDefault: Bool = true, button: NSView? = nil, content: NSView) {
+        self.content = content
+        super.init(frame: NSRect(x: 0, y: 0, width: content.frame.width, height: 0))
+        
+        self.orientation = .vertical
+        self.spacing = 0
+        
+        let expanded = Store.shared.bool(key: key, defaultValue: expandedByDefault)
+        let header = CollapsibleHeader(title: title, expanded: expanded, button: button) { [weak self] open in
+            Store.shared.set(key: key, value: open)
+            self?.content.isHidden = !open
+            self?.popup?.resizeToFitContent()
+        }
+        self.addArrangedSubview(header)
+        header.widthAnchor.constraint(equalTo: self.widthAnchor).isActive = true
+        
+        content.isHidden = !expanded
+        self.addArrangedSubview(content)
+        content.widthAnchor.constraint(equalTo: self.widthAnchor).isActive = true
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    private var popup: PopupWrapper? {
+        sequence(first: self.superview, next: { $0?.superview }).compactMap { $0 as? PopupWrapper }.first
+    }
+}
+
+/// The header of a CollapsibleSection: the whole row toggles, the chevron shows the state.
+private final class CollapsibleHeader: NSStackView {
+    private let disclosure = NSButton()
+    private let button: NSView?
+    private let onToggle: (Bool) -> Void
+    
+    init(title: String, expanded: Bool, button: NSView?, onToggle: @escaping (Bool) -> Void) {
+        self.button = button
+        self.onToggle = onToggle
+        super.init(frame: .zero)
+        self.orientation = .vertical
+        self.spacing = 0
+        
+        self.disclosure.bezelStyle = .disclosure
+        self.disclosure.setButtonType(.onOff)
+        self.disclosure.title = ""
+        self.disclosure.state = expanded ? .on : .off
+        
+        var trailing: NSView = self.disclosure
+        if let button {
+            let buttons = NSStackView(views: [button, self.disclosure])
+            buttons.orientation = .horizontal
+            buttons.spacing = 4
+            trailing = buttons
+        }
+        let separator = SeparatorView(label: title, button: trailing)
+        self.addArrangedSubview(separator)
+        separator.widthAnchor.constraint(equalTo: self.widthAnchor).isActive = true
+        
+        self.setAccessibilityRole(.disclosureTriangle)
+        self.setAccessibilityLabel(title)
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    // The whole row is the click target, except a section's own button.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard self.frame.contains(point) else { return nil }
+        if let button = self.button, let hit = super.hitTest(point), hit === button || hit.isDescendant(of: button) {
+            return hit
+        }
+        return self
+    }
+    
+    override func resetCursorRects() {
+        self.addCursorRect(self.bounds, cursor: .pointingHand)
+    }
+    
+    override func mouseDown(with event: NSEvent) {
+        let open = self.disclosure.state != .on
+        self.disclosure.state = open ? .on : .off
+        self.onToggle(open)
+    }
+}
+
+/// A value a text widget can show, with the name people see in the Insert menu.
+public struct TextWidgetVariable {
+    public let token: String
+    public let name: String
+    
+    public init(_ token: String, _ name: String) {
+        self.token = token
+        self.name = name
+    }
+}
+
+/// Settings for a text widget: a preset menu, a format field with an Insert menu, and an optional live preview.
+public final class TextWidgetEditor: NSObject, NSTextFieldDelegate {
+    private let presets: [(name: String, template: String)]
+    private let groups: [(title: String, items: [TextWidgetVariable])]
+    private let render: ((String) -> String?)?
+    private let onChange: (String) -> Void
+    
+    private var value: String
+    private weak var field: NSTextField?
+    private weak var presetButton: NSPopUpButton?
+    private weak var previewField: NSTextField?
+    
+    public init(
+        value: String,
+        presets: [(name: String, template: String)],
+        groups: [(title: String, items: [TextWidgetVariable])],
+        render: ((String) -> String?)? = nil,
+        onChange: @escaping (String) -> Void
+    ) {
+        self.value = value
+        self.presets = presets
+        self.groups = groups
+        self.render = render
+        self.onChange = onChange
+        super.init()
+    }
+    
+    public func section() -> PreferencesSection {
+        let preset = NSPopUpButton(frame: .zero, pullsDown: false)
+        preset.target = self
+        preset.action = #selector(self.selectPreset)
+        self.presets.forEach { item in
+            preset.addItem(withTitle: localizedString(item.name))
+            preset.lastItem?.representedObject = item.template
+        }
+        preset.menu?.addItem(.separator())
+        preset.addItem(withTitle: localizedString("Custom"))
+        self.presetButton = preset
+        
+        let field = NSTextField()
+        field.widthAnchor.constraint(equalToConstant: 190).isActive = true
+        field.font = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
+        field.usesSingleLineMode = true
+        field.maximumNumberOfLines = 1
+        field.lineBreakMode = .byTruncatingTail
+        field.focusRingType = .none
+        field.stringValue = self.value
+        field.delegate = self
+        self.field = field
+        
+        let insert = NSPopUpButton(frame: .zero, pullsDown: true)
+        insert.addItem(withTitle: localizedString("Insert"))
+        for group in self.groups {
+            if self.groups.count > 1 {
+                if #available(macOS 14.0, *) {
+                    insert.menu?.addItem(NSMenuItem.sectionHeader(title: localizedString(group.title)))
+                } else {
+                    let header = NSMenuItem(title: localizedString(group.title), action: nil, keyEquivalent: "")
+                    header.isEnabled = false
+                    insert.menu?.addItem(header)
+                }
+            }
+            for variable in group.items {
+                let item = NSMenuItem(title: localizedString(variable.name), action: #selector(self.insertVariable), keyEquivalent: "")
+                item.target = self
+                item.representedObject = variable.token
+                item.indentationLevel = self.groups.count > 1 ? 1 : 0
+                insert.menu?.addItem(item)
+            }
+        }
+        
+        let editor = NSStackView(views: [field, insert])
+        editor.orientation = .horizontal
+        editor.spacing = 6
+        
+        var rows = [
+            PreferencesRow(localizedString("Show"), component: preset),
+            PreferencesRow(localizedString("Format"), component: editor)
+        ]
+        if self.render != nil {
+            let preview = NSTextField(labelWithString: "")
+            preview.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
+            preview.alignment = .right
+            preview.lineBreakMode = .byTruncatingTail
+            preview.widthAnchor.constraint(lessThanOrEqualToConstant: 260).isActive = true
+            self.previewField = preview
+            rows.append(PreferencesRow(localizedString("Preview"), component: preview))
+        }
+        
+        self.syncPreset()
+        self.refreshPreview()
+        
+        return PreferencesSection(title: localizedString("Text widget"), rows)
+    }
+    
+    /// Redraws the preview, e.g. after a new reading arrives.
+    public func refreshPreview() {
+        guard let preview = self.previewField, let render = self.render else { return }
+        if let text = render(self.value) {
+            preview.stringValue = text
+            preview.textColor = .labelColor
+        } else {
+            preview.stringValue = "…"
+            preview.textColor = .tertiaryLabelColor
+        }
+    }
+    
+    @objc private func selectPreset(_ sender: NSPopUpButton) {
+        guard let template = sender.selectedItem?.representedObject as? String else {
+            self.field?.window?.makeFirstResponder(self.field)
+            return
+        }
+        self.field?.stringValue = template
+        self.set(template)
+    }
+    
+    @objc private func insertVariable(_ sender: NSMenuItem) {
+        guard let token = sender.representedObject as? String, let field = self.field else { return }
+        if let editor = field.currentEditor() as? NSTextView {
+            editor.insertText(token, replacementRange: editor.selectedRange())
+        } else {
+            let current = field.stringValue
+            field.stringValue = current.isEmpty || current.hasSuffix(" ") ? current + token : "\(current) \(token)"
+        }
+        self.set(field.stringValue)
+    }
+    
+    public func controlTextDidChange(_ notification: Notification) {
+        guard let field = notification.object as? NSTextField, field === self.field else { return }
+        self.set(field.stringValue)
+    }
+    
+    private func set(_ value: String) {
+        self.value = value
+        self.syncPreset()
+        self.refreshPreview()
+        self.onChange(value)
+    }
+    
+    private func syncPreset() {
+        guard let button = self.presetButton else { return }
+        if let index = button.itemArray.firstIndex(where: { $0.representedObject as? String == self.value }) {
+            button.selectItem(at: index)
+        } else {
+            button.selectItem(at: button.numberOfItems - 1)
+        }
+    }
+}
+
 public struct UserContext {
     public static func isScreenLocked() -> Bool {
         guard let dict = CGSessionCopyCurrentDictionary() as NSDictionary? else { return false }

@@ -78,7 +78,7 @@ internal class SetupWindow: NSWindow, NSWindowDelegate {
 }
 
 private class SetupContainer: NSStackView {
-    private let pages: [NSView] = [SetupView_welcome(), SetupView_preset(), SetupView_startAtLogin(), SetupView_update(), SetupView_end()]
+    private let pages: [NSView] = [SetupView_welcome(), SetupView_preset(), SetupView_end()]
     
     private var main: NSView = NSView()
     private var prevBtn: NSButton = NSButton()
@@ -222,29 +222,38 @@ private class SetupView_welcome: NSStackView {
 }
 
 private class SetupView_preset: NSStackView {
-    private let presets: [(name: String, items: [(module: ModuleType, widget: widget_t)])] = [
-        (name: "Default", items: [
+    private let presets: [(name: String, combined: Bool, items: [(module: ModuleType, widget: widget_t)])] = [
+        (name: "Default", combined: false, items: [
             (.CPU, .mini),
             (.RAM, .mini),
             (.disk, .mini),
             (.network, .speed),
             (.battery, .battery)
         ]),
-        (name: "Basic", items: [
+        (name: "Basic", combined: false, items: [
             (.CPU, .mini),
             (.RAM, .mini)
         ]),
-        (name: "Recommended", items: [
+        (name: "Recommended", combined: false, items: [
             (.CPU, .mini),
             (.RAM, .barChart),
             (.disk, .barChart),
             (.network, .speed)
         ]),
-        (name: "Extended", items: [
+        (name: "Extended", combined: false, items: [
             (.CPU, .lineChart),
             (.GPU, .mini),
             (.RAM, .barChart),
             (.disk, .barChart),
+            (.sensors, .label),
+            (.network, .speed),
+            (.battery, .battery)
+        ]),
+        // One compact menu bar item with temperatures and fans; every module opens from its popup.
+        (name: "One item", combined: true, items: [
+            (.CPU, .mini),
+            (.RAM, .mini),
+            (.disk, .mini),
             (.sensors, .label),
             (.network, .speed),
             (.battery, .battery)
@@ -303,7 +312,7 @@ private class SetupView_preset: NSStackView {
         return container
     }
     
-    private func option(index: Int, state: Bool, preset: (name: String, items: [(module: ModuleType, widget: widget_t)])) -> NSView {
+    private func option(index: Int, state: Bool, preset: (name: String, combined: Bool, items: [(module: ModuleType, widget: widget_t)])) -> NSView {
         let row = NSStackView()
         row.orientation = .horizontal
         row.spacing = 10
@@ -323,7 +332,7 @@ private class SetupView_preset: NSStackView {
         button.widthAnchor.constraint(equalToConstant: 120).isActive = true
         self.radios.append(button)
         
-        let images = preset.items.compactMap { self.widgetImage(module: $0.module, type: $0.widget) }
+        let images = preset.combined ? [self.oneItemImage()] : preset.items.compactMap { self.widgetImage(module: $0.module, type: $0.widget) }
         let bar = self.menuBarPreview(images)
         bar.addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(self.boxClicked)))
         self.bars.append(bar)
@@ -345,6 +354,24 @@ private class SetupView_preset: NSStackView {
     private func widgetImage(module: ModuleType, type: widget_t) -> NSImage? {
         guard let m = modules.first(where: { $0.config.name == module.stringValue }) else { return nil }
         return m.menuBar.widgets.first(where: { $0.type == type })?.image
+    }
+    
+    /// The one-item readout as it looks with its default readings.
+    private func oneItemImage() -> NSImage {
+        let label = { (text: String) in CombinedReadoutsWidget.Segment(text: text, isLabel: true) }
+        let top: [CombinedReadoutsWidget.Segment] = [label("CPU "), .init(text: "48°"), .init(text: "   "), label("GPU "), .init(text: "45°")]
+        let bottom: [CombinedReadoutsWidget.Segment] = [.init(text: localizedString("Fans off"))]
+        var content = CombinedReadoutsWidget.Content()
+        content.lines = [.init(segments: top, template: top), .init(segments: bottom, template: bottom)]
+        content.showsIcon = true
+        let widget = CombinedReadoutsWidget(frame: .zero)
+        widget.update(content)
+        let image = NSImage(size: widget.frame.size)
+        if let rep = widget.bitmapImageRepForCachingDisplay(in: widget.bounds) {
+            widget.cacheDisplay(in: widget.bounds, to: rep)
+            image.addRepresentation(rep)
+        }
+        return image
     }
     
     private func menuBarPreview(_ images: [NSImage]) -> NSView {
@@ -402,6 +429,11 @@ private class SetupView_preset: NSStackView {
         var widgets: [ModuleType: widget_t] = [:]
         self.presets[index].items.forEach { widgets[$0.module] = $0.widget }
         
+        let combined = self.presets[index].combined
+        if combined {
+            CombinedModulesWidget.current = .readouts
+        }
+        
         for module in self.allModules {
             let name = module.stringValue
             if let widget = widgets[module] {
@@ -414,6 +446,11 @@ private class SetupView_preset: NSStackView {
         
         let mounted = (NSApp.delegate as? AppDelegate)?.modulesMounted ?? false
         let names = self.allModules.map { $0.stringValue }
+        if mounted {
+            MenuBarItems.setCombined(combined)
+        } else {
+            Store.shared.set(key: "CombinedModules", value: combined)
+        }
         
         modules.forEach { module in
             let name = module.config.name
@@ -432,164 +469,6 @@ private class SetupView_preset: NSStackView {
                 NotificationCenter.default.post(name: .toggleModule, object: nil, userInfo: ["module": name, "state": false])
             }
         }
-    }
-}
-
-private class SetupView_startAtLogin: NSStackView {
-    init() {
-        super.init(frame: NSRect(x: 0, y: 0, width: setupSize.width, height: setupSize.height - 60))
-        
-        let container: NSGridView = NSGridView()
-        container.rowSpacing = 0
-        container.yPlacement = .center
-        container.xPlacement = .center
-        
-        let title: NSTextField = TextView(frame: NSRect(x: 0, y: 0, width: container.frame.width, height: 22))
-        title.alignment = .center
-        title.font = NSFont.systemFont(ofSize: 20, weight: .semibold)
-        title.stringValue = localizedString("Start at login")
-        title.toolTip = localizedString("Start at login")
-        title.isSelectable = false
-        
-        container.addRow(with: [title])
-        container.addRow(with: [self.content()])
-        
-        container.row(at: 0).height = 100
-        
-        self.addArrangedSubview(container)
-    }
-    
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-    
-    private func content() -> NSView {
-        let container: NSGridView = NSGridView()
-        
-        container.addRow(with: [self.option(
-            tag: 1,
-            state: LaunchAtLogin.isEnabled,
-            text: localizedString("Start the application automatically when starting your Mac")
-        )])
-        container.addRow(with: [self.option(
-            tag: 2,
-            state: !LaunchAtLogin.isEnabled,
-            text: localizedString("Do not start the application automatically when starting your Mac")
-        )])
-        
-        return container
-    }
-    
-    private func option(tag: Int, state: Bool, text: String) -> NSView {
-        let button: NSButton = NSButton(frame: NSRect(x: 0, y: 0, width: 30, height: 20))
-        button.setButtonType(.radio)
-        button.state = state ? .on : .off
-        button.title = text
-        button.action = #selector(self.toggle)
-        button.isBordered = false
-        button.isTransparent = false
-        button.target = self
-        button.tag = tag
-        
-        return button
-    }
-    
-    @objc private func toggle(_ sender: NSButton) {
-        LaunchAtLogin.isEnabled = sender.tag == 1
-        if !Store.shared.exist(key: "runAtLoginInitialized") {
-            Store.shared.set(key: "runAtLoginInitialized", value: true)
-        }
-    }
-}
-
-private class SetupView_update: NSStackView {
-    private var value: AppUpdateInterval {
-        get {
-            let value = Store.shared.string(key: "update-interval", defaultValue: AppUpdateInterval.silent.rawValue)
-            return AppUpdateInterval(rawValue: value) ?? AppUpdateInterval.silent
-        }
-    }
-    
-    init() {
-        super.init(frame: NSRect(x: 0, y: 0, width: setupSize.width, height: setupSize.height - 60))
-        
-        let container: NSGridView = NSGridView()
-        container.rowSpacing = 0
-        container.yPlacement = .center
-        container.xPlacement = .center
-        
-        let title: NSTextField = TextView(frame: NSRect(x: 0, y: 0, width: container.frame.width, height: 22))
-        title.alignment = .center
-        title.font = NSFont.systemFont(ofSize: 20, weight: .semibold)
-        title.stringValue = localizedString("Check for updates")
-        title.toolTip = localizedString("Check for updates")
-        title.isSelectable = false
-        
-        container.addRow(with: [title])
-        container.addRow(with: [self.content()])
-        
-        container.row(at: 0).height = 100
-        
-        self.addArrangedSubview(container)
-    }
-    
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-    
-    private func content() -> NSView {
-        let container: NSGridView = NSGridView()
-        
-        container.addRow(with: [self.option(
-            value: AppUpdateInterval.silent,
-            text: localizedString("Do everything silently in the background (recommended)")
-        )])
-        container.addRow(with: [self.option(
-            value: AppUpdateInterval.atStart,
-            text: localizedString("Check for a new version on startup")
-        )])
-        container.addRow(with: [NSView()])
-        container.addRow(with: [self.option(
-            value: AppUpdateInterval.oncePerDay,
-            text: localizedString("Check for a new version every day (once a day)")
-        )])
-        container.addRow(with: [self.option(
-            value: AppUpdateInterval.oncePerWeek,
-            text: localizedString("Check for a new version every week (once a week)")
-        )])
-        container.addRow(with: [self.option(
-            value: AppUpdateInterval.oncePerMonth,
-            text: localizedString("Check for a new version every month (once a month)")
-        )])
-        container.addRow(with: [NSView()])
-        container.addRow(with: [self.option(
-            value: AppUpdateInterval.never,
-            text: localizedString("Never check for updates (not recommended)")
-        )])
-        
-        container.row(at: 2).height = 1
-        container.row(at: container.numberOfRows-2).height = 1
-        
-        return container
-    }
-    
-    private func option(value: AppUpdateInterval, text: String) -> NSView {
-        let button: NSButton = NSButton(frame: NSRect(x: 0, y: 0, width: 30, height: 20))
-        button.setButtonType(.radio)
-        button.state = self.value == value ? .on : .off
-        button.title = text
-        button.action = #selector(self.toggle)
-        button.isBordered = false
-        button.isTransparent = false
-        button.target = self
-        button.identifier = NSUserInterfaceItemIdentifier(rawValue: value.rawValue)
-        
-        return button
-    }
-    
-    @objc private func toggle(_ sender: NSButton) {
-        guard let key = sender.identifier?.rawValue, !key.isEmpty else { return }
-        Store.shared.set(key: "update-interval", value: key)
     }
 }
 
@@ -619,35 +498,14 @@ private class SetupView_end: NSStackView {
         message.toolTip = localizedString("finish_setup_message")
         message.isSelectable = false
         
-        let support: NSStackView = NSStackView(frame: NSRect(x: 0, y: 0, width: 160, height: 50))
-        support.edgeInsets = NSEdgeInsets(top: 12, left: 0, bottom: 0, right: 0)
-        support.spacing = 12
-        support.orientation = .horizontal
+        content.spacing = 20
+        content.alignment = .centerX
         
-        let systemStats = SupportButtonView(name: "System Stats", image: "Stats", action: {
-            NSWorkspace.shared.open(URL(string: "https://www.system-stats.com")!)
-        })
-        let github = SupportButtonView(name: "GitHub Sponsors", image: "github", action: {
-            NSWorkspace.shared.open(URL(string: "https://github.com/sponsors/exelban")!)
-        })
-        let paypal = SupportButtonView(name: "PayPal", image: "paypal", action: {
-            NSWorkspace.shared.open(URL(string: "https://www.paypal.com/donate?hosted_button_id=3DS5JHDBATMTC")!)
-        })
-        let koFi = SupportButtonView(name: "Ko-fi", image: "ko-fi", action: {
-            NSWorkspace.shared.open(URL(string: "https://ko-fi.com/exelban")!)
-        })
-        let patreon = SupportButtonView(name: "Patreon", image: "patreon", action: {
-            NSWorkspace.shared.open(URL(string: "https://patreon.com/exelban")!)
-        })
-        
-        support.addArrangedSubview(systemStats)
-        support.addArrangedSubview(github)
-        support.addArrangedSubview(paypal)
-        support.addArrangedSubview(koFi)
-        support.addArrangedSubview(patreon)
+        let startAtLogin = NSButton(checkboxWithTitle: localizedString("Start at login"), target: self, action: #selector(self.toggleStartAtLogin))
+        startAtLogin.state = LaunchAtLogin.isEnabled ? .on : .off
         
         content.addArrangedSubview(message)
-        _ = support
+        content.addArrangedSubview(startAtLogin)
         
         container.addRow(with: [title])
         container.addRow(with: [content])
@@ -659,6 +517,11 @@ private class SetupView_end: NSStackView {
     
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+    
+    @objc private func toggleStartAtLogin(_ sender: NSButton) {
+        LaunchAtLogin.isEnabled = sender.state == .on
+        Store.shared.set(key: "runAtLoginInitialized", value: true)
     }
 }
 

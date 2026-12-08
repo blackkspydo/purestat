@@ -104,14 +104,14 @@
 "Enable" = "Ota käyttöön"; // qwen3.8:27b
 
 // Setup
-"Stats Setup" = "Stats asennus";
+"Stats Setup" = "PureStats asennus";
 "Previous" = "Edellinen";
 "Previous page" = "Edellinen sivu";
 "Next" = "Seuraava";
 "Next page" = "Seuraava sivu";
 "Finish" = "Valmis";
 "Finish setup" = "Viimeistele asennus";
-"Welcome to Stats" = "Tervetuloa Stats:iin";
+"Welcome to Stats" = "Tervetuloa PureStats:iin";
 "welcome_message" = "Kiitos, että käytät Statsia, ilmaista avoimen lähdekoodin macOS-järjestelmämonitoria valikkorivillesi.";
 "Select preset" = "Valitse esiasetus"; // gemma4:31b
 "select_preset_message" = "Valitse moduulien aloituspaketti. Voit muokata kaikkea myöhemmin Asetuksista."; // gemma4:31b
@@ -128,16 +128,16 @@
 "Check for a new version every month (once a month)" = "Tarkista uusi versio kuukausittain (kerran kuukaudessa)";
 "Never check for updates (not recommended)" = "Älä koskaan tarkista päivityksiä (ei suositeltu)";
 "The configuration is completed" = "Määritys on valmis";
-"finish_setup_message" = "Kaikki on valmista! \n Stats on avoimen lähdekoodin työkalu, se on ilmainen ja tulee aina olemaan. \n Jos pidät siitä, voit tukea projektia, mikä on aina arvostettua!";
+"finish_setup_message" = "Kaikki on valmista! \n PureStats on avoimen lähdekoodin työkalu, se on ilmainen ja tulee aina olemaan. \n Jos pidät siitä, voit tukea projektia, mikä on aina arvostettua!";
 
 // Alerts
 "New version available" = "Uusi versio saatavilla";
 "Click to install the new version of Stats" = "Klikkaa asentaaksesi uuden version Statsista";
 "Successfully updated" = "Päivitys onnistui";
-"Stats was updated to v" = "Stats päivitettiin versioon v%0";
+"Stats was updated to v" = "PureStats päivitettiin versioon v%0";
 "Reset settings text" = "Kaikki sovelluksen asetukset nollataan, ja sovellus käynnistetään uudelleen. Haluatko varmasti tehdä tämän?";
 "Deregister text" = "Laite poistetaan rekisteröinnistä System Statsista ja sinut kirjataan ulos. Oletko varma, että haluat tehdä tämän?"; // gemma4:31b-it-qat
-"Support text" = "Kiitos, että käytät Statsia!\n\n Tämän avoimen lähdekoodin projektin ylläpitäminen ja parantaminen vie aikaa ja resursseja. Tukesi auttaa meitä jatkossakin tarjoamaan ilmaisen ja luotettavan sovelluksen kaikille.\n\nJos Stats on mielestäsi hyödyllinen, harkitse lahjoituksen tekemistä. Jokainen pieni osa auttaa!";
+"Support text" = "Kiitos, että käytät Statsia!\n\n Tämän avoimen lähdekoodin projektin ylläpitäminen ja parantaminen vie aikaa ja resursseja. Tukesi auttaa meitä jatkossakin tarjoamaan ilmaisen ja luotettavan sovelluksen kaikille.\n\nJos PureStats on mielestäsi hyödyllinen, harkitse lahjoituksen tekemistä. Jokainen pieni osa auttaa!";
 
 // Settings
 "Open Activity Monitor" = "Avaa Aktiviteettimonitori";
@@ -167,7 +167,7 @@
 "Import settings" = "Tuo asetukset";
 "Export settings" = "Vie asetukset";
 "Reset settings" = "Nollaa asetukset";
-"Pause the Stats" = "Keskeytä Stats";
+"Pause the Stats" = "Keskeytä PureStats";
 "Resume the Stats" = "Jatka Statsin käyttöä";
 "Combined modules" = "Yhdistetyt moduulit";
 "App icon" = "Apin kuvake";
@@ -197,7 +197,7 @@
 "Display" = "Näyttö"; // translategemma:4b
 
 // Update
-"The latest version of Stats installed" = "Stats on päivitetty viimeisimpään versioon";
+"The latest version of Stats installed" = "PureStats on päivitetty viimeisimpään versioon";
 "Downloading..." = "Ladataan...";
 "Installing..." = "Asennetaan..."; // qwen3.8:27b
 "Updating..." = "Päivitetään..."; // qwen3.8:27b

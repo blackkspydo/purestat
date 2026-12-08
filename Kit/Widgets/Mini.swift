@@ -25,6 +25,8 @@ public class Mini: WidgetWrapper {
     
     private var defaultLabel: String
     private var _label: String
+    /// A symbol drawn in place of the text label, for a module whose name abbreviates badly.
+    private var symbol: String? = nil
     
     private var width: CGFloat {
         (self.labelState ? 31 : 36) + (2*Constants.Widget.margin.x)
@@ -41,6 +43,7 @@ public class Mini: WidgetWrapper {
         var widgetTitle: String = title
         if config != nil {
             var configuration = config!
+            self.symbol = config!["Symbol"] as? String
             
             if preview {
                 if let previewConfig = config!["Preview"] as? NSDictionary {
@@ -120,8 +123,25 @@ public class Mini: WidgetWrapper {
                 NSAttributedString.Key.paragraphStyle: style
             ]
             let rect = CGRect(x: origin.x, y: 12, width: self.width - (Constants.Widget.margin.x*2), height: 7)
-            let str = NSAttributedString.init(string: label, attributes: stringAttributes)
-            str.draw(with: rect)
+            if let name = self.symbol, let image = NSImage(systemSymbolName: name, accessibilityDescription: label)?
+                .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 9, weight: .regular)) {
+                let height: CGFloat = 7
+                let width = image.size.width * height / max(image.size.height, 1)
+                var x = rect.minX
+                if style.alignment == .center { x = rect.midX - width / 2 }
+                if style.alignment == .right { x = rect.maxX - width }
+                let tint = self.isDarkMode ? NSColor.white : NSColor.textColor
+                let tinted = NSImage(size: image.size, flipped: false) { bounds in
+                    image.draw(in: bounds)
+                    tint.set()
+                    bounds.fill(using: .sourceAtop)
+                    return true
+                }
+                tinted.draw(in: NSRect(x: x, y: rect.minY, width: width, height: height))
+            } else {
+                let str = NSAttributedString.init(string: label, attributes: stringAttributes)
+                str.draw(with: rect)
+            }
             
             origin.y = 1
         }

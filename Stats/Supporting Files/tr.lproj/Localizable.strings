@@ -104,15 +104,15 @@
 "Enable" = "Etkinleştir"; // qwen3.8:27b
 
 // Setup
-"Stats Setup" = "Stats kurulumu";
+"Stats Setup" = "PureStats kurulumu";
 "Previous" = "Önceki";
 "Previous page" = "Önceki sayfa";
 "Next" = "Sonraki";
 "Next page" = "Sonraki sayfa";
 "Finish" = "Tamamla";
 "Finish setup" = "Kurulumu tamamla";
-"Welcome to Stats" = "Stats'a hoş geldiniz";
-"welcome_message" = "Stats'ı kullandığınız için teşekkürler. Stats, menü çubuğunda çalışan ücretsiz ve açık kaynaklı bir macOS sistem monitörüdür.";
+"Welcome to Stats" = "PureStats'a hoş geldiniz";
+"welcome_message" = "PureStats'ı kullandığınız için teşekkürler. PureStats, menü çubuğunda çalışan ücretsiz ve açık kaynaklı bir macOS sistem monitörüdür.";
 "Select preset" = "Ön ayar seç"; // gemma4:31b
 "select_preset_message" = "Başlangıç modülü grubunu seçin. Daha sonra Ayarlar'dan her şeyi özelleştirebilirsiniz."; // gemma4:31b
 "Default" = "Varsayılan"; // gemma4:31b
@@ -128,16 +128,16 @@
 "Check for a new version every month (once a month)" = "Her ay yeni sürüm olup olmadığını denetle (ayda bir kez)";
 "Never check for updates (not recommended)" = "Güncellemeleri hiçbir zaman denetleme (önerilmez)";
 "The configuration is completed" = "Yapılandırma tamamlandı";
-"finish_setup_message" = "Her şey hazır! \n Stats açık kaynaklı ve ücretsiz bir araçtır; her zaman da öyle kalacaktır. \n Stats'ı beğendiyseniz projeyi destekleyebilirsiniz; desteğiniz için teşekkürler!";
+"finish_setup_message" = "Her şey hazır! \n PureStats açık kaynaklı ve ücretsiz bir araçtır; her zaman da öyle kalacaktır. \n PureStats'ı beğendiyseniz projeyi destekleyebilirsiniz; desteğiniz için teşekkürler!";
 
 // Alerts
 "New version available" = "Yeni sürüm mevcut";
-"Click to install the new version of Stats" = "Stats'ın yeni sürümünü yüklemek için tıklayın";
+"Click to install the new version of Stats" = "PureStats'ın yeni sürümünü yüklemek için tıklayın";
 "Successfully updated" = "Başarıyla güncellendi";
-"Stats was updated to v" = "Stats, v%0 sürümüne güncellendi";
+"Stats was updated to v" = "PureStats, v%0 sürümüne güncellendi";
 "Reset settings text" = "Tüm uygulama ayarları sıfırlanacak ve uygulama yeniden başlatılacak. Bunu yapmak istediğinizden emin misiniz?";
 "Deregister text" = "Bu bilgisayarın System Stats kaydı silinecek ve oturumunuz kapatılacak. Bunu yapmak istediğinizden emin misiniz?"; // gemma4:31b-it-qat
-"Support text" = "Stats'ı kullandığınız için teşekkür ederiz.\n\nBu açık kaynaklı projeyi sürdürmek ve geliştirmek zaman ve kaynak gerektirir. Desteğiniz, herkes için ücretsiz ve güvenilir bir uygulama sunmaya devam etmemize yardımcı olur.\n\nStats'ı yararlı buluyorsanız katkıda bulunmayı düşünün. Her katkı değerlidir!";
+"Support text" = "PureStats'ı kullandığınız için teşekkür ederiz.\n\nBu açık kaynaklı projeyi sürdürmek ve geliştirmek zaman ve kaynak gerektirir. Desteğiniz, herkes için ücretsiz ve güvenilir bir uygulama sunmaya devam etmemize yardımcı olur.\n\nStats'ı yararlı buluyorsanız katkıda bulunmayı düşünün. Her katkı değerlidir!";
 
 // Settings
 "Open Activity Monitor" = "Etkinlik Monitörü'nü aç";
@@ -167,8 +167,8 @@
 "Import settings" = "Ayarları içe aktar";
 "Export settings" = "Ayarları dışa aktar";
 "Reset settings" = "Ayarları sıfırla";
-"Pause the Stats" = "Stats'ı duraklat";
-"Resume the Stats" = "Stats'ı devam ettir";
+"Pause the Stats" = "PureStats'ı duraklat";
+"Resume the Stats" = "PureStats'ı devam ettir";
 "Combined modules" = "Birleşik modüller";
 "App icon" = "Uygulama simgesi";
 "Mini bars" = "Mini çubuklar";
@@ -197,7 +197,7 @@
 "Display" = "Ekran";
 
 // Update
-"The latest version of Stats installed" = "Stats'ın en son sürümü yüklü";
+"The latest version of Stats installed" = "PureStats'ın en son sürümü yüklü";
 "Downloading..." = "İndiriliyor...";
 "Installing..." = "Yükleniyor..."; // qwen3.8:27b
 "Updating..." = "Güncelleniyor..."; // qwen3.8:27b

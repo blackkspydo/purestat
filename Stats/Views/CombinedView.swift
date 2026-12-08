@@ -20,6 +20,8 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
     private var summaryValues: [ModuleType: Double] = [:]
     private var clickMonitor: Any? = nil
     private let summary: CombinedSummaryWidget = CombinedSummaryWidget()
+    private let readouts: CombinedReadoutsWidget = CombinedReadoutsWidget()
+    private lazy var hasFans: Bool = (SMC.shared.getValue("FNum") ?? 0) > 0
     
     private var status: Bool {
         Store.shared.bool(key: "CombinedModules", defaultValue: false) && !Store.shared.bool(key: "pause", defaultValue: false)
@@ -64,8 +66,12 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
                 self.summary.setValue(for: module, with: value)
                 self.summaryValues[module] = value
                 self.popupView?.setSummary(module, value)
-                guard self.status, CombinedModulesWidget.current.isSummaryWidget else { return }
-                self.updateSummary()
+                guard self.status else { return }
+                if CombinedModulesWidget.current.isSummaryWidget {
+                    self.updateSummary()
+                } else if CombinedModulesWidget.current == .readouts {
+                    self.updateReadouts()
+                }
             }
         }
         
@@ -101,6 +107,7 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
             try? "\(self.popup?.windowNumber ?? 0)".write(toFile: String(parts[1]), atomically: true, encoding: .utf8)
         }
         NotificationCenter.default.addObserver(self, selector: #selector(self.listenForStateChange), name: .toggleOneView, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(self.listenForReadings), name: .combinedReadings, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(self.listenForStateChange), name: .pause, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(self.listenForModuleRearrrange), name: .moduleRearrange, object: nil)
     }
@@ -110,6 +117,7 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
             NSEvent.removeMonitor(monitor)
         }
         NotificationCenter.default.removeObserver(self, name: .toggleOneView, object: nil)
+        NotificationCenter.default.removeObserver(self, name: .combinedReadings, object: nil)
         NotificationCenter.default.removeObserver(self, name: .pause, object: nil)
         NotificationCenter.default.removeObserver(self, name: .moduleRearrange, object: nil)
     }
@@ -150,6 +158,11 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
         
         if CombinedModulesWidget.current.isSummaryWidget {
             self.updateSummary()
+            return
+        }
+        
+        if CombinedModulesWidget.current == .readouts {
+            self.updateReadouts()
             return
         }
         
@@ -203,6 +216,103 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
         
         self.menuBarItem?.button?.toolTip = self.summary.toolTip
         self.menuBarItem?.button?.setAccessibilityLabel(self.summary.toolTip)
+    }
+    
+    @objc private func listenForReadings() {
+        guard self.status, CombinedModulesWidget.current == .readouts else { return }
+        self.updateReadouts()
+    }
+    
+    /// One narrow item with the chosen readings stacked two to a column.
+    private func updateReadouts() {
+        guard self.menuBarItem != nil else { return }
+        let content = self.readoutContent()
+        
+        if content.isEmpty {
+            if !(self.view.subviews.first is AppIcon) {
+                self.view.subviews.forEach({ $0.removeFromSuperview() })
+                self.view.addSubview(AppIcon())
+            }
+            self.view.setFrameSize(NSSize(width: AppIcon.size.width, height: self.view.frame.height))
+            self.menuBarItem?.length = AppIcon.size.width
+            self.menuBarItem?.button?.toolTip = localizedString("Combined modules")
+            self.menuBarItem?.button?.setAccessibilityLabel(localizedString("Combined modules"))
+            return
+        }
+        
+        if self.readouts.superview == nil {
+            self.view.subviews.forEach({ $0.removeFromSuperview() })
+            self.view.addSubview(self.readouts)
+        }
+        self.readouts.update(content)
+        self.view.setFrameSize(self.readouts.frame.size)
+        if self.menuBarItem?.length != self.readouts.frame.width {
+            self.menuBarItem?.length = self.readouts.frame.width
+        }
+        self.menuBarItem?.button?.toolTip = content.description
+        self.menuBarItem?.button?.setAccessibilityLabel(content.description)
+    }
+    
+    /// The two lines the person arranged in Settings, each reading written the way it reads best on its own.
+    private func readoutContent() -> CombinedReadoutsWidget.Content {
+        var content = CombinedReadoutsWidget.Content()
+        var spoken: [String] = []
+        content.lines = [CombinedReading.top, CombinedReading.bottom].compactMap { readings in
+            let parts = readings.compactMap { self.readoutPart($0) }
+            guard !parts.isEmpty else { return nil }
+            spoken += parts.map { $0.spoken }
+            var segments: [CombinedReadoutsWidget.Segment] = []
+            var template: [CombinedReadoutsWidget.Segment] = []
+            for (i, part) in parts.enumerated() {
+                if i > 0 {
+                    segments.append(.init(text: "   "))
+                    template.append(.init(text: "   "))
+                }
+                segments += part.segments
+                template += part.template
+            }
+            return CombinedReadoutsWidget.Line(segments: segments, template: template)
+        }
+        content.showsIcon = CombinedReading.showsIcon
+        content.description = spoken.joined(separator: "\n")
+        return content
+    }
+    
+    /// The reading as it would show in the menu bar, without its name, such as 48°C or 18%.
+    internal func currentValue(_ reading: CombinedReading) -> String? {
+        self.readoutPart(reading)?.segments.filter({ !$0.isLabel }).map({ $0.text }).joined()
+    }
+    
+    private func readoutPart(_ reading: CombinedReading) -> (segments: [CombinedReadoutsWidget.Segment], template: [CombinedReadoutsWidget.Segment], spoken: String)? {
+        let enabled = modules.filter { $0.enabled }
+        let sections = enabled.flatMap { $0.combinedSections }
+        
+        switch reading {
+        case .cpuTemperature, .gpuTemperature:
+            guard let source = sections.compactMap({ $0 as? CombinedTemperatures_p }).first,
+                  let entry = source.moduleTemperatures[reading == .cpuTemperature ? .CPU : .GPU] else { return nil }
+            // The temperature card only colours a reading once it runs hot.
+            let warning = entry.color == .secondaryLabelColor ? nil : entry.color
+            // Named and with its unit like the usage readings, so CPU 48°C sits beside CPU 14%.
+            // The unit follows the Temperature setting. Room is kept for two digits; the item widens past 99°.
+            let widest = temperature(99)
+            let text = entry.text
+            let label = CombinedReadoutsWidget.Segment(text: "\(reading.label) ", isLabel: true)
+            return ([label, .init(text: text, warning: warning)], [label, .init(text: widest)], "\(localizedString(reading.name)): \(text)")
+        case .fan:
+            guard self.hasFans, let fans = sections.first(where: { $0.sectionTitle == "Fans" }) else { return nil }
+            let value = fans.sectionValue
+            let text = value.hasPrefix("0 ") ? localizedString("Fans off") : value.replacingOccurrences(of: "RPM", with: "rpm")
+            return ([.init(text: text)], [.init(text: "9.9k rpm")], "\(localizedString(reading.name)): \(text)")
+        case .cpu, .gpu, .ram, .disk, .battery:
+            guard let type = reading.module, enabled.contains(where: { $0.moduleType == type }),
+                  let value = self.summaryValues[type], value.isFinite else { return nil }
+            let level = min(max(value, 0), 1)
+            let critical = type == .battery ? level < 0.1 : level > 0.9
+            let text = "\(Int((level * 100).rounded()))%"
+            let label = CombinedReadoutsWidget.Segment(text: "\(reading.label) ", isLabel: true)
+            return ([label, .init(text: text, warning: critical ? .systemRed : nil)], [label, .init(text: "99%")], "\(localizedString(reading.name)): \(text)")
+        }
     }
     
     // call when popup appear/disappear
@@ -328,6 +438,10 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
     @objc private func listenForStateChange(_ notification: Notification) {
         guard notification.userInfo?["module"] == nil else { return }
         
+        if notification.name == .toggleOneView, self.status, CombinedModulesWidget.current == .readouts {
+            CombinedReading.turnOnSources()
+        }
+
         if self.status {
             self.enable()
         } else {
@@ -471,6 +585,212 @@ private class CombinedSummaryWidget: NSView {
             return "\(localizedString(module.name)): \(value)"
         }.joined(separator: "\n")
         self.needsDisplay = true
+    }
+}
+
+/// A reading the stacked menu bar item can show.
+internal enum CombinedReading: String, CaseIterable {
+    case cpuTemperature
+    case gpuTemperature
+    case fan
+    case cpu
+    case gpu
+    case ram
+    case disk
+    case battery
+    
+    /// Past three a line gets wider than the room a single menu bar item should take.
+    static let perLine = 3
+    
+    static var top: [CombinedReading] {
+        get { self.load("CombinedModules_readingsTop", fallback: [.cpuTemperature, .gpuTemperature]) }
+        set { Store.shared.set(key: "CombinedModules_readingsTop", value: newValue.map { $0.rawValue }.joined(separator: ",")) }
+    }
+    static var bottom: [CombinedReading] {
+        get { self.load("CombinedModules_readingsBottom", fallback: [.fan]) }
+        set { Store.shared.set(key: "CombinedModules_readingsBottom", value: newValue.map { $0.rawValue }.joined(separator: ",")) }
+    }
+    static var showsIcon: Bool {
+        get { Store.shared.bool(key: "CombinedModules_readingsIcon", defaultValue: true) }
+        set { Store.shared.set(key: "CombinedModules_readingsIcon", value: newValue) }
+    }
+    
+    private static func load(_ key: String, fallback: [CombinedReading]) -> [CombinedReading] {
+        let stored = Store.shared.string(key: key, defaultValue: fallback.map { $0.rawValue }.joined(separator: ","))
+        return stored.split(separator: ",").compactMap { CombinedReading(rawValue: String($0)) }
+    }
+    
+    var shortName: String {
+        switch self {
+        case .cpuTemperature: return "CPU temp"
+        case .gpuTemperature: return "GPU temp"
+        case .fan: return "Fans"
+        case .cpu: return "CPU"
+        case .gpu: return "GPU"
+        case .ram: return "Memory"
+        case .disk: return "Disk"
+        case .battery: return "Battery"
+        }
+    }
+    
+    var name: String {
+        switch self {
+        case .cpuTemperature: return "CPU temperature"
+        case .gpuTemperature: return "GPU temperature"
+        case .fan: return "Fan speed"
+        case .cpu: return "CPU usage"
+        case .gpu: return "GPU usage"
+        case .ram: return "Memory usage"
+        case .disk: return "Disk usage"
+        case .battery: return "Battery level"
+        }
+    }
+    
+    var label: String {
+        switch self {
+        case .cpuTemperature, .cpu: return "CPU"
+        case .gpuTemperature, .gpu: return "GPU"
+        case .fan: return "FAN"
+        case .ram: return "MEM"
+        case .disk: return "SSD"
+        case .battery: return "BAT"
+        }
+    }
+    
+    /// The widest value it can show, so the item keeps its width as numbers change.
+    var template: String {
+        switch self {
+        case .cpuTemperature, .gpuTemperature: return "100°"
+        case .fan: return "9.9k"
+        default: return "100%"
+        }
+    }
+    
+    var module: ModuleType? {
+        switch self {
+        case .cpu: return .CPU
+        case .gpu: return .GPU
+        case .ram: return .RAM
+        case .disk: return .disk
+        case .battery: return .battery
+        default: return nil
+        }
+    }
+    
+    /// The module the reading comes from; temperatures and fans come from the sensors.
+    var source: Module? {
+        let type = self.module ?? .sensors
+        return modules.first { $0.moduleType == type }
+    }
+    
+    /// A reading shows only while its module is on.
+    var isAvailable: Bool { self.source?.enabled ?? false }
+    
+    /// Turns on the module a reading comes from, as choosing the reading asks for it.
+    func turnOnSource() {
+        // While paused every module is off on purpose, and turning one on would resume.
+        guard let source = self.source, source.available, !source.enabled,
+              !Store.shared.bool(key: "pause", defaultValue: false) else { return }
+        NotificationCenter.default.post(name: .toggleModule, object: nil, userInfo: ["module": source.name, "state": true])
+    }
+    
+    /// Turns on every module the chosen readings need, so the item is never empty because of a module that is off.
+    static func turnOnSources() {
+        (self.top + self.bottom).forEach { $0.turnOnSource() }
+    }
+}
+
+/// One or two lines of readings beside an optional thermometer, the way a narrow menu bar item stays readable.
+internal final class CombinedReadoutsWidget: NSView {
+    struct Segment: Equatable {
+        let text: String
+        var warning: NSColor? = nil
+        /// A name before a value, such as CPU in "CPU 28%", drawn lighter than the value.
+        var isLabel: Bool = false
+    }
+    
+    struct Line: Equatable {
+        let segments: [Segment]
+        /// The line with its usual widest values, so the item keeps its width as numbers change.
+        let template: [Segment]
+    }
+    
+    struct Content: Equatable {
+        var lines: [Line] = []
+        var showsIcon: Bool = false
+        var description: String = ""
+        var isEmpty: Bool { self.lines.isEmpty }
+    }
+    
+    private var content = Content()
+    private var textWidth: CGFloat = 0
+    
+    private let iconWidth: CGFloat = 9
+    private let iconGap: CGFloat = 5
+    private let inset: CGFloat = 2
+    
+    private var textColor: NSColor { self.isDarkMode ? .white : .black }
+    /// Two lines share the height; one line alone gets a larger size.
+    private var fontSize: CGFloat { self.content.lines.count > 1 ? 10.5 : 12.5 }
+    
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        self.needsDisplay = true
+    }
+    
+    func update(_ content: Content) {
+        guard content != self.content else { return }
+        let iconChanged = content.showsIcon != self.content.showsIcon
+        self.content = content
+        // Only a value past its usual width, such as 100%, widens the item, and only while it lasts.
+        let width = ceil(content.lines.map { max(self.string($0.template).size().width, self.string($0.segments).size().width) }.max() ?? 0)
+        if width != self.textWidth || iconChanged {
+            self.textWidth = width
+            let icon = content.showsIcon ? self.iconWidth + self.iconGap : 0
+            self.setFrameSize(NSSize(width: self.inset * 2 + icon + self.textWidth, height: Constants.Widget.height))
+        }
+        self.needsDisplay = true
+    }
+    
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        var x = self.inset
+        
+        if self.content.showsIcon, let symbol = NSImage(systemSymbolName: "thermometer.medium", accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)) {
+            let tinted = NSImage(size: symbol.size, flipped: false) { rect in
+                symbol.draw(in: rect)
+                self.textColor.set()
+                rect.fill(using: .sourceAtop)
+                return true
+            }
+            let height = min(17, self.bounds.height - 4)
+            let width = height * symbol.size.width / symbol.size.height
+            tinted.draw(in: NSRect(x: x + (self.iconWidth - width) / 2, y: ((self.bounds.height - height) / 2).rounded(), width: width, height: height))
+            x += self.iconWidth + self.iconGap
+        }
+        
+        let middle = (self.bounds.height / 2).rounded()
+        let lineHeight: CGFloat = 11
+        let ys: [CGFloat] = self.content.lines.count > 1
+            ? [middle - 1, middle - lineHeight - 1]
+            : [middle - (self.fontSize + 3) / 2]
+        for (line, y) in zip(self.content.lines, ys) {
+            self.string(line.segments).draw(at: NSPoint(x: x, y: y))
+        }
+    }
+    
+    private func string(_ segments: [Segment]) -> NSAttributedString {
+        let value = NSFont.monospacedDigitSystemFont(ofSize: self.fontSize, weight: .medium)
+        let label = NSFont.systemFont(ofSize: self.fontSize, weight: .regular)
+        let result = NSMutableAttributedString()
+        segments.forEach { segment in
+            let color = segment.isLabel ? self.textColor.withAlphaComponent(0.65) : (segment.warning ?? self.textColor)
+            result.append(NSAttributedString(string: segment.text, attributes: [.font: segment.isLabel ? label : value, .foregroundColor: color]))
+        }
+        return result
     }
 }
 
@@ -710,11 +1030,9 @@ private final class CombinedCard: NSStackView {
 private final class CombinedRow: NSView {
     let id: String
     private let select: (String) -> Void
-    var open: ((String) -> Void)?
     private let titleField = LabelField("")
     private let detailField = LabelField("")
     private let valueField = LabelField("")
-    private var pending: DispatchWorkItem?
     
     var isSelected: Bool = false {
         didSet {
@@ -777,35 +1095,8 @@ private final class CombinedRow: NSView {
         self.detailField.isHidden = detail.isEmpty
     }
     
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        self.trackingAreas.forEach { self.removeTrackingArea($0) }
-        self.addTrackingArea(NSTrackingArea(rect: self.bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self, userInfo: nil))
-    }
-    
-    // Resting on a line opens it; passing over it on the way to the details does not.
-    override func mouseEntered(with event: NSEvent) {
-        self.pending?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.select(self.id)
-        }
-        self.pending = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: work)
-    }
-    
-    override func mouseExited(with event: NSEvent) {
-        self.pending?.cancel()
-    }
-    
-    // A click on the line that is already open goes one level deeper, to the full popup.
     override func mouseDown(with event: NSEvent) {
-        self.pending?.cancel()
-        if self.isSelected {
-            self.open?(self.id)
-        } else {
-            self.select(self.id)
-        }
+        self.select(self.id)
     }
 }
 
@@ -841,8 +1132,14 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
     private var rows: [String: CombinedRow] = [:]
     private var rowModules: [ModuleType: String] = [:]
     private var details: [String: NSView] = [:]
+    private var listModules: [String: Module] = [:]
     private var sections: [CombinedSection_p] = []
-    private let detail: NSStackView = NSStackView()
+    /// The list layout's details pane: the selected module's full popup, scrolled.
+    private var detailScroll: NSScrollView? = nil
+    private let detailGutter: CGFloat = 12
+    /// The module whose popup content is in the details pane.
+    private var lent: Module? = nil
+    private var showing: Bool = false
     
     private let listWidth: CGFloat = 216
     private let gap: CGFloat = 8
@@ -862,10 +1159,6 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
         self.distribution = .fill
         self.alignment = .width
         
-        self.detail.orientation = .vertical
-        self.detail.alignment = .width
-        self.detail.spacing = 0
-        
         self.reinit()
         
         NotificationCenter.default.addObserver(self, selector: #selector(self.reinit), name: .toggleModule, object: nil)
@@ -882,10 +1175,22 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
     
     fileprivate func settings() -> NSView? { return nil }
     fileprivate func appear() {
+        self.showing = true
+        if self.detailScroll != nil {
+            self.select(self.selected)
+        }
         self.refreshValues()
         self.remeasure()
     }
-    fileprivate func disappear() {}
+    fileprivate func disappear() {
+        self.showing = false
+        self.returnLent()
+    }
+    
+    private func returnLent() {
+        self.lent?.returnPopup()
+        self.lent = nil
+    }
     fileprivate func setKeyboardShortcut(_ binding: [UInt16]) {
         self.keyboardShortcut = binding
         Store.shared.set(key: "CombinedModules_popup_keyboardShortcut", value: binding)
@@ -946,8 +1251,10 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
     }
     
     @objc private func reinit() {
+        self.returnLent()
+        self.detailScroll = nil
+        self.listModules = [:]
         self.subviews.forEach({ $0.removeFromSuperview() })
-        self.detail.subviews.forEach({ $0.removeFromSuperview() })
         self.sections.forEach { $0.sectionChanged = nil }
         self.sections.forEach { ($0 as? CombinedTemperatures_p)?.temperaturesChanged = nil }
         self.bars = [:]
@@ -1009,7 +1316,7 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
             }
         case .list:
             self.spacing = 0
-            width = Constants.Popup.width + self.gap + self.listWidth
+            width = Constants.Popup.width + self.detailGutter + self.gap + self.listWidth
             self.add(self.listColumns(withPortal))
         }
         
@@ -1079,53 +1386,113 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
             let fans = section.sectionTitle == "Fans"
             let row = CombinedRow(id: id, title: localizedString(section.sectionTitle), symbol: fans ? "fan.fill" : "thermometer.medium",
                                   color: fans ? .systemCyan : .systemRed, select: select)
-            row.open = { [weak self] _ in self?.openDetails(ModuleType.sensors.stringValue) }
             column.addArrangedSubview(row)
             self.rows[id] = row
-            self.details[id] = section
+            
+            let box = FlippedStackView()
+            box.orientation = .vertical
+            box.alignment = .width
+            box.translatesAutoresizingMaskIntoConstraints = false
+            box.addArrangedSubview(section)
+            self.details[id] = box
         }
         list.forEach { m in
-            guard let portal = m.portal else { return }
             let row = CombinedRow(id: m.name, title: localizedString(m.name), symbol: combinedSymbol(m.moduleType),
                                   color: combinedColor(m.moduleType), select: select)
             row.set(value: self.percent(m.moduleType), detail: "")
-            row.open = { [weak self] id in self?.openDetails(id) }
             column.addArrangedSubview(row)
             self.rows[m.name] = row
             self.rowModules[m.moduleType] = m.name
-            let card = CombinedCard()
-            card.edgeInsets = NSEdgeInsets(top: 6, left: 6, bottom: 6, right: 6)
-            card.addArrangedSubview(portal)
-            self.details[m.name] = card
+            self.listModules[m.name] = m
         }
         
-        // Tall enough for the tallest details, so the popup keeps one size whatever is selected.
-        let tallest = self.details.values.map({ $0.fittingSize.height }).max() ?? 0
+        // One height whatever is selected: the summary at the top of each popup shows, the rest scrolls.
         let listHeight = CGFloat(column.arrangedSubviews.count) * 38 - 2
-        let height = max(tallest + 16, listHeight)
+        let height = max(480, listHeight)
+        
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.borderType = .noBorder
+        scroll.hasVerticalScroller = true
+        scroll.hasHorizontalScroller = false
+        scroll.horizontalScrollElasticity = .none
+        scroll.autohidesScrollers = true
+        scroll.scrollerStyle = .overlay
+        // The extra gutter keeps the overlay scroller clear of the right-aligned values.
+        scroll.widthAnchor.constraint(equalToConstant: Constants.Popup.width + self.detailGutter).isActive = true
+        scroll.heightAnchor.constraint(equalToConstant: height).isActive = true
+        self.detailScroll = scroll
         
         column.widthAnchor.constraint(equalToConstant: self.listWidth).isActive = true
-        self.detail.widthAnchor.constraint(equalToConstant: Constants.Popup.width).isActive = true
-        self.detail.heightAnchor.constraint(equalToConstant: height).isActive = true
         
-        let columns = NSStackView(views: [self.detail, column])
+        let columns = NSStackView(views: [scroll, column])
         columns.orientation = .horizontal
         columns.alignment = .top
         columns.spacing = self.gap
         
         let wanted = self.selected
-        self.select(self.details[wanted] != nil ? wanted : (self.sections.first.map({ "section:\($0.sectionTitle)" }) ?? list.first?.name ?? ""))
+        let known = self.details[wanted] != nil || self.listModules[wanted] != nil
+        self.select(known ? wanted : (self.sections.first.map({ "section:\($0.sectionTitle)" }) ?? list.first?.name ?? ""))
         return columns
     }
     
+    /// Selects a line of the list layout. A module's popup content is only borrowed while the popup is open,
+    /// so its readers do not run in the background.
     private func select(_ id: String) {
-        guard let view = self.details[id] else { return }
+        guard let scroll = self.detailScroll else { return }
+        let module = self.listModules[id]
+        guard module != nil || self.details[id] != nil else { return }
         self.selected = id
         self.rows.forEach { $0.value.isSelected = $0.key == id }
-        guard view.superview !== self.detail else { return }
-        self.detail.subviews.forEach({ $0.removeFromSuperview() })
-        self.detail.addArrangedSubview(view)
-        view.widthAnchor.constraint(equalTo: self.detail.widthAnchor).isActive = true
-        self.detail.addArrangedSubview(NSView())
+        
+        if let lent = self.lent, lent !== module {
+            self.returnLent()
+        }
+        var content: NSView? = self.details[id]
+        if let module, self.showing {
+            let view = module.lendPopup(reclaimed: { [weak self, weak module] in
+                guard let self, let module, self.lent === module else { return }
+                // Its own popup was opened, so the summary card stands in until it is selected again.
+                self.lent = nil
+                if let card = self.summaryCard(module) { self.show(card) }
+            })
+            if let view {
+                self.lent = module
+                content = view
+            } else {
+                content = self.summaryCard(module)
+            }
+        }
+        guard let content, scroll.documentView !== content else { return }
+        self.show(content)
+    }
+    
+    private func show(_ content: NSView) {
+        guard let scroll = self.detailScroll else { return }
+        scroll.documentView = content
+        if let popup = content as? PopupWrapper {
+            popup.resizeToFitContent()
+            popup.scroll(NSPoint(x: 0, y: popup.bounds.height))
+        } else {
+            NSLayoutConstraint.activate([
+                content.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
+                content.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
+                content.widthAnchor.constraint(equalToConstant: Constants.Popup.width)
+            ])
+        }
+    }
+    
+    /// The module's compact card, for when its full popup is not available here.
+    private func summaryCard(_ module: Module) -> NSView? {
+        guard let portal = module.portal else { return nil }
+        let card = CombinedCard()
+        card.edgeInsets = NSEdgeInsets(top: 6, left: 6, bottom: 6, right: 6)
+        card.addArrangedSubview(portal)
+        let box = FlippedStackView()
+        box.orientation = .vertical
+        box.alignment = .width
+        box.translatesAutoresizingMaskIntoConstraints = false
+        box.addArrangedSubview(card)
+        return box
     }
 }

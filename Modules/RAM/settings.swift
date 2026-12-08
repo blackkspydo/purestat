@@ -12,39 +12,40 @@
 import Cocoa
 import Kit
 
-var textWidgetHelp = """
-<h2>Description</h2>
-You can use a combination of any of the variables.
-<h3>Examples:</h3>
-<ul>
-<li>$mem.used/$mem.total ($pressure.value)</li>
-<li>Pressure: $pressure.value</li>
-<li>Pressure: $pressure.percentage</li>
-<li>Free: $mem.free</li>
-</ul>
-<h2>Available variables</h2>
-<ul>
-<li><b>$mem.total</b>: <small>Total RAM memory.</small></li>
-<li><b>$mem.used</b>: <small>Used RAM memory.</small></li>
-<li><b>$mem.free</b>: <small>Free RAM memory.</small></li>
-<li><b>$mem.active</b>: <small>Active RAM memory.</small></li>
-<li><b>$mem.inactive</b>: <small>Inactive RAM memory.</small></li>
-<li><b>$mem.wired</b>: <small>Wired RAM memory.</small></li>
-<li><b>$mem.compressed</b>: <small>Compressed RAM memory.</small></li>
-<li><b>$mem.app</b>: <small>Used RAM memory by applications.</small></li>
-<li><b>$mem.cache</b>: <small>Cached RAM memory.</small></li>
-<li><b>$mem.swapins</b>: <small>The number of memory pages loaded in from virtual memory to physical memory.</small></li>
-<li><b>$mem.swapouts</b>: <small>The number of memory pages swapped out to physical memory from virtual memory.</small></li>
-<li><b>$swap.total</b>: <small>Total swap memory.</small></li>
-<li><b>$swap.used</b>: <small>Used swap memory.</small></li>
-<li><b>$swap.free</b>: <small>Free swap memory.</small></li>
-<li><b>$pressure.value</b>: <small>Pressure value (normal, warning, critical).</small></li>
-<li><b>$pressure.level</b>: <small>Pressure level (1, 2, 4).</small></li>
-<li><b>$pressure.percentage</b>: <small>Memory pressure percentage (0–100%, or - when unavailable).</small></li>
-</ul>
-"""
+private let textPresets: [(name: String, template: String)] = [
+    ("Used of total and pressure", "$mem.used/$mem.total ($pressure.value)"),
+    ("Pressure", "Pressure: $pressure.value"),
+    ("Pressure percentage", "Pressure: $pressure.percentage"),
+    ("Free memory", "Free: $mem.free")
+]
 
-internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
+private let textVariableGroups: [(title: String, items: [TextWidgetVariable])] = [
+    ("Memory", [
+        TextWidgetVariable("$mem.used", "Used"),
+        TextWidgetVariable("$mem.free", "Free"),
+        TextWidgetVariable("$mem.total", "Total"),
+        TextWidgetVariable("$mem.app", "App memory"),
+        TextWidgetVariable("$mem.wired", "Wired"),
+        TextWidgetVariable("$mem.compressed", "Compressed"),
+        TextWidgetVariable("$mem.cache", "Cached"),
+        TextWidgetVariable("$mem.active", "Active"),
+        TextWidgetVariable("$mem.inactive", "Inactive"),
+        TextWidgetVariable("$mem.swapins", "Pages swapped in"),
+        TextWidgetVariable("$mem.swapouts", "Pages swapped out")
+    ]),
+    ("Pressure", [
+        TextWidgetVariable("$pressure.value", "Pressure"),
+        TextWidgetVariable("$pressure.percentage", "Pressure %"),
+        TextWidgetVariable("$pressure.level", "Pressure level (1, 2, 4)")
+    ]),
+    ("Swap", [
+        TextWidgetVariable("$swap.used", "Swap used"),
+        TextWidgetVariable("$swap.free", "Swap free"),
+        TextWidgetVariable("$swap.total", "Swap total")
+    ])
+]
+
+internal class Settings: NSStackView, Settings_v {
     private var updateIntervalValue: Int = 1
     private var updateTopIntervalValue: Int = 1
     private var numberOfProcesses: Int = 8
@@ -60,7 +61,7 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
     public var setInterval: ((_ value: Int) -> Void) = {_ in }
     public var setTopInterval: ((_ value: Int) -> Void) = {_ in }
     
-    private let textWidgetHelpPanel: HelpHUD = HelpHUD(textWidgetHelp)
+    private var textEditor: TextWidgetEditor? = nil
     
     public init(_ module: ModuleType) {
         self.title = module.stringValue
@@ -121,30 +122,14 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
         }
         
         if widgets.contains(where: { $0 == .text }) {
-            let textField = self.inputField(id: "text", value: self.textValue, placeholder: localizedString("This will be visible in the text widget"))
-            self.addArrangedSubview(PreferencesSection([
-                PreferencesRow(localizedString("Text widget value"), component: textField) { [weak self] in
-                    self?.textWidgetHelpPanel.show()
-                }
-            ]))
+            let editor = TextWidgetEditor(value: self.textValue, presets: textPresets, groups: textVariableGroups) { [weak self] value in
+                guard let self else { return }
+                self.textValue = value
+                Store.shared.set(key: "\(self.title)_textWidgetValue", value: value)
+            }
+            self.textEditor = editor
+            self.addArrangedSubview(editor.section())
         }
-    }
-    
-    private func inputField(id: String, value: String, placeholder: String) -> NSView {
-        let field: NSTextField = NSTextField()
-        field.identifier = NSUserInterfaceItemIdentifier(id)
-        field.widthAnchor.constraint(equalToConstant: 250).isActive = true
-        field.font = NSFont.systemFont(ofSize: 12, weight: .regular)
-        field.textColor = .textColor
-        field.isEditable = true
-        field.isSelectable = true
-        field.usesSingleLineMode = true
-        field.maximumNumberOfLines = 1
-        field.focusRingType = .none
-        field.stringValue = value
-        field.delegate = self
-        field.placeholderString = placeholder
-        return field
     }
     
     @objc private func changeUpdateInterval(_ sender: NSMenuItem) {
@@ -175,14 +160,5 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
         self.combinedProcessesState = controlState(sender)
         Store.shared.set(key: "\(self.title)_combinedProcesses", value: self.combinedProcessesState)
         self.callback()
-    }
-    
-    func controlTextDidChange(_ notification: Notification) {
-        if let field = notification.object as? NSTextField {
-            if field.identifier == NSUserInterfaceItemIdentifier("text") {
-                self.textValue = field.stringValue
-                Store.shared.set(key: "\(self.title)_textWidgetValue", value: self.textValue)
-            }
-        }
     }
 }

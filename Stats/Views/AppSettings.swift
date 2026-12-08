@@ -22,10 +22,10 @@ class ApplicationSettings: NSStackView {
         set { Store.shared.set(key: "temperature_units", value: newValue) }
     }
     
-    private var combinedModulesState: Bool {
-        get { Store.shared.bool(key: "CombinedModules", defaultValue: false) }
-        set { Store.shared.set(key: "CombinedModules", value: newValue) }
-    }
+    private var combinedModulesState: Bool { MenuBarItems.combined }
+    private var menuBarItemsControl: NSSegmentedControl?
+    private var readingLines: [ReadingLineEditor] = []
+    private var widgetStyleButton: NSPopUpButton?
     private var combinedModulesSpacing: String {
         get { Store.shared.string(key: "CombinedModules_spacing", defaultValue: "none") }
         set { Store.shared.set(key: "CombinedModules_spacing", value: newValue) }
@@ -83,11 +83,17 @@ class ApplicationSettings: NSStackView {
     private var CPUeTest: CPUStressTest = CPUStressTest(type: .efficiency)
     private var CPUpTest: CPUStressTest = CPUStressTest(type: .performance)
     private var CPUsTest: CPUStressTest = CPUStressTest(type: .super)
-    private var GPUTest: GPUStressTest? = GPUStressTest()
+    private lazy var GPUTest: GPUStressTest? = GPUStressTest()
     
     private var planField: NSTextField?
     
-    init() {
+    /// The settings window shows the app's own settings and the menu bar's as two sidebar entries.
+    enum Page {
+        case general
+        case menuBar
+    }
+    
+    init(page: Page) {
         super.init(frame: NSRect(x: 0, y: 0, width: Constants.Settings.width, height: Constants.Settings.height))
         self.translatesAutoresizingMaskIntoConstraints = false
         
@@ -100,21 +106,39 @@ class ApplicationSettings: NSStackView {
         )
         scrollView.stackView.spacing = Constants.Settings.margin
         
-        scrollView.stackView.addArrangedSubview(self.informationView())
+        switch page {
+        case .general:
+            self.addGeneral(to: scrollView.stackView)
+        case .menuBar:
+            self.addMenuBar(to: scrollView.stackView)
+        }
+        self.addArrangedSubview(scrollView)
         
-        self.updateSelector = self.selectView(
-            action: #selector(self.toggleUpdateInterval),
-            items: AppUpdateIntervals,
-            selected: self.updateIntervalValue
-        )
+        NotificationCenter.default.addObserver(self, selector: #selector(self.toggleUninstallHelperButton), name: .fanHelperState, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(self.handleRemoteState), name: .remoteState, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(self.menuBarItemsChanged), name: .toggleOneView, object: nil)
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    deinit {
+        NotificationCenter.default.removeObserver(self, name: .fanHelperState, object: nil)
+        NotificationCenter.default.removeObserver(self, name: .remoteState, object: nil)
+        NotificationCenter.default.removeObserver(self, name: .toggleOneView, object: nil)
+    }
+    
+    private func addGeneral(to stack: NSStackView) {
+        stack.addArrangedSubview(self.informationView())
+        
         self.startAtLoginBtn = self.switchView(
             action: #selector(self.toggleLaunchAtLogin),
             state: LaunchAtLogin.isEnabled
         )
         
-        scrollView.stackView.addArrangedSubview(PreferencesSection([
-            PreferencesRow(localizedString("Check for updates"), component: self.updateSelector!),
-            PreferencesRow(localizedString("Temperature"), component: self.selectView(
+        stack.addArrangedSubview(PreferencesSection([
+            PreferencesRow(localizedString("Temperature unit"), component: self.selectView(
                 action: #selector(self.toggleTemperatureUnits),
                 items: TemperatureUnits,
                 selected: self.temperatureUnitsValue
@@ -124,85 +148,17 @@ class ApplicationSettings: NSStackView {
                 state: Store.shared.bool(key: "dockIcon", defaultValue: false)
             )),
             PreferencesRow(localizedString("Start at login"), component: self.startAtLoginBtn!),
-            PreferencesRow(localizedString("Keep the menubar items position"), component: self.switchView(
+            PreferencesRow(localizedString("Remember menu bar item positions"), component: self.switchView(
                 action: #selector(self.toggleMenuBarPosition),
                 state: self.keepMenuBarPosition
             )),
-            PreferencesRow("macOS widgets", component: self.switchView(
+            PreferencesRow(localizedString("Send data to macOS widgets"), component: self.switchView(
                 action: #selector(self.toggleSystemWidgetsUpdatesState),
                 state: self.systemWidgetsUpdatesState
             ))
         ]))
         
-        self.combinedModulesView = PreferencesSection([
-            PreferencesRow(localizedString("Combined modules"), component: self.switchView(
-                action: #selector(self.toggleCombinedModules),
-                state: self.combinedModulesState
-            )),
-            PreferencesRow(localizedString("Menu bar"), component: self.selectView(
-                action: #selector(self.toggleCombinedModulesWidget),
-                items: CombinedModulesWidget.all,
-                selected: CombinedModulesWidget.current.rawValue
-            )),
-            PreferencesRow(component: self.moduleSelector),
-            PreferencesRow(localizedString("Spacing"), component: self.selectView(
-                action: #selector(self.toggleCombinedModulesSpacing),
-                items: CombinedModulesSpacings,
-                selected: self.combinedModulesSpacing
-            )),
-            PreferencesRow(localizedString("Separator"), component: self.switchView(
-                action: #selector(self.toggleCombinedModulesSeparator),
-                state: self.combinedModulesSeparator
-            )),
-            PreferencesRow(localizedString("Combined details"), component: self.switchView(
-                action: #selector(self.toggleCombinedModulesPopup),
-                state: self.combinedModulesPopup
-            )),
-            PreferencesRow(localizedString("Alternate details on click"), component: self.switchView(
-                action: #selector(self.toggleCombinedModulesAlternateDetails),
-                state: self.combinedModulesAlternateDetails
-            )),
-            PreferencesRow(localizedString("Keyboard shortcut"), localizedString("Hold Option or Shift, or both."), component: KeyboardShartcutView(
-                callback: self.setCombinedModulesModifierKeys,
-                value: self.combinedModulesModifierKeys,
-                modifierKeys: [58, 60]
-            ))
-        ])
-        scrollView.stackView.addArrangedSubview(self.combinedModulesView!)
-        scrollView.stackView.addArrangedSubview(self.glassSection())
-        self.updateCombinedModulesSettings()
-        
-        self.remoteControlBtn = self.switchView(
-            action: #selector(self.toggleRemoteControlState),
-            state: SystemStats.shared.control
-        )
-        self.remoteUpdatesBtn = self.switchView(
-            action: #selector(self.toggleRemoteUpdateState),
-            state: SystemStats.shared.update
-        )
-        self.planField = self.textView(SystemStats.shared.plan?.rawValue.capitalized ?? "Free")
-        self.remoteView = PreferencesSection(title: "System Stats", [
-            PreferencesRow(localizedString("Authorization"), component: self.buttonView(#selector(self.loginToRemote), text: localizedString("Sign in"))),
-            PreferencesRow(localizedString("Identificator"), component: self.textView(SystemStats.shared.id.uuidString)),
-            PreferencesRow(localizedString("Plan"), component: self.planField!),
-            PreferencesRow(localizedString("Monitoring"), component: self.switchView(
-                action: #selector(self.toggleRemoteMonitoringState),
-                state: SystemStats.shared.monitoring
-            )),
-            PreferencesRow(id: "monitoring_modules", component: self.buttonView(
-                #selector(self.selectRemoteMonitoringModules), text: localizedString("Modules")
-            )),
-            PreferencesRow(localizedString("Control"), component: self.remoteControlBtn!),
-            PreferencesRow(localizedString("Update"), component: self.remoteUpdatesBtn!),
-            PreferencesRow(component: self.buttonView(#selector(self.logoutFromRemote), text: localizedString("Sign out"))),
-            PreferencesRow(component: self.buttonView(#selector(self.deregisterFromRemote), text: localizedString("Deregister")))
-        ])
-        scrollView.stackView.addArrangedSubview(self.remoteView!)
-        for row in 1...8 {
-            self.remoteView?.setRowVisibility(row, newState: false)
-        }
-        
-        scrollView.stackView.addArrangedSubview(PreferencesSection(title: localizedString("Settings"), [
+        stack.addArrangedSubview(PreferencesSection(title: localizedString("Settings"), [
             PreferencesRow(
                 localizedString("Export settings"),
                 component: self.buttonView(#selector(self.exportSettings), text: localizedString("Save"))
@@ -223,9 +179,7 @@ class ApplicationSettings: NSStackView {
                 component: self.buttonView(#selector(self.uninstallHelper(_:)), text: localizedString("Uninstall"))
             )
         ])
-        scrollView.stackView.addArrangedSubview(self.fanHelperView!)
-        
-        self.addArrangedSubview(scrollView)
+        stack.addArrangedSubview(self.fanHelperView!)
         
         let CPUeButton = self.buttonView(#selector(self.toggleCPUeStressTest), text: localizedString("Run"))
         let CPUpButton = self.buttonView(#selector(self.toggleCPUpStressTest), text: localizedString("Run"))
@@ -253,20 +207,67 @@ class ApplicationSettings: NSStackView {
         }
         
         #if arch(arm64)
-        scrollView.stackView.addArrangedSubview(PreferencesSection(title: localizedString("Stress tests"), tests))
+        stack.addArrangedSubview(PreferencesSection(title: localizedString("Stress tests"), tests))
         #endif
+    }
+    
+    private func addMenuBar(to stack: NSStackView) {
+        let menuBarItems = NSSegmentedControl(
+            labels: [localizedString("Separate"), localizedString("One item")],
+            trackingMode: .selectOne,
+            target: self,
+            action: #selector(self.toggleCombinedModules)
+        )
+        menuBarItems.selectedSegment = self.combinedModulesState ? 1 : 0
+        self.menuBarItemsControl = menuBarItems
         
-        NotificationCenter.default.addObserver(self, selector: #selector(self.toggleUninstallHelperButton), name: .fanHelperState, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(self.handleRemoteState), name: .remoteState, object: nil)
-    }
-    
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-    
-    deinit {
-        NotificationCenter.default.removeObserver(self, name: .fanHelperState, object: nil)
-        NotificationCenter.default.removeObserver(self, name: .remoteState, object: nil)
+        let style = self.selectView(
+            action: #selector(self.toggleCombinedModulesWidget),
+            items: CombinedModulesWidget.all,
+            selected: CombinedModulesWidget.current.rawValue
+        )
+        self.widgetStyleButton = style
+        
+        let topLine = ReadingLineEditor(.top) { [weak self] in self?.readingsChanged() }
+        let bottomLine = ReadingLineEditor(.bottom) { [weak self] in self?.readingsChanged() }
+        self.readingLines = [topLine, bottomLine]
+        
+        self.combinedModulesView = PreferencesSection([
+            PreferencesRow(localizedString("Menu bar items"), component: menuBarItems),
+            PreferencesRow(localizedString("Style"), component: style),
+            PreferencesRow(localizedString("Top line"), component: topLine),
+            PreferencesRow(localizedString("Bottom line"), component: bottomLine),
+            PreferencesRow(localizedString("Thermometer"), component: self.switchView(
+                action: #selector(self.toggleReadingsIcon),
+                state: CombinedReading.showsIcon
+            )),
+            PreferencesRow(localizedString("Modules"), component: self.moduleSelector),
+            PreferencesRow(localizedString("Spacing"), component: self.selectView(
+                action: #selector(self.toggleCombinedModulesSpacing),
+                items: CombinedModulesSpacings,
+                selected: self.combinedModulesSpacing
+            )),
+            PreferencesRow(localizedString("Separator"), component: self.switchView(
+                action: #selector(self.toggleCombinedModulesSeparator),
+                state: self.combinedModulesSeparator
+            )),
+            PreferencesRow(localizedString("One popup for all modules"), component: self.switchView(
+                action: #selector(self.toggleCombinedModulesPopup),
+                state: self.combinedModulesPopup
+            )),
+            PreferencesRow(localizedString("Hold a key for the other popup"), component: self.switchView(
+                action: #selector(self.toggleCombinedModulesAlternateDetails),
+                state: self.combinedModulesAlternateDetails
+            )),
+            PreferencesRow(localizedString("Key to hold"), component: KeyboardShartcutView(
+                callback: self.setCombinedModulesModifierKeys,
+                value: self.combinedModulesModifierKeys,
+                modifierKeys: [58, 60]
+            ))
+        ])
+        stack.addArrangedSubview(self.combinedModulesView!)
+        stack.addArrangedSubview(self.glassSection())
+        self.updateCombinedModulesSettings()
     }
     
     internal func viewWillAppear() {
@@ -391,24 +392,53 @@ class ApplicationSettings: NSStackView {
         }
     }
     
-    @objc private func toggleCombinedModules(_ sender: NSButton) {
-        self.combinedModulesState = sender.state == NSControl.StateValue.on
+    @objc private func toggleCombinedModules(_ sender: NSSegmentedControl) {
+        MenuBarItems.setCombined(sender.selectedSegment == 1)
+    }
+    
+    /// Follows the switch wherever it was flipped, here or from a popup.
+    @objc private func menuBarItemsChanged(_ notification: Notification) {
+        guard notification.userInfo?["module"] == nil else { return }
+        self.menuBarItemsControl?.selectedSegment = self.combinedModulesState ? 1 : 0
+        if let style = self.widgetStyleButton, let index = style.itemArray.firstIndex(where: { $0.representedObject as? String == CombinedModulesWidget.current.rawValue }) {
+            style.itemArray.forEach { $0.state = .off }
+            style.selectItem(at: index)
+            style.item(at: index)?.state = .on
+        }
         self.updateCombinedModulesSettings()
-        NotificationCenter.default.post(name: .toggleOneView, object: nil, userInfo: nil)
     }
     
     private func updateCombinedModulesSettings() {
-        self.combinedModulesView?.setRowVisibility(1, newState: self.combinedModulesState)
-        self.combinedModulesView?.setRowVisibility(2, newState: self.combinedModulesState && CombinedModulesWidget.current != .icon)
-        for row in 3...6 {
-            self.combinedModulesView?.setRowVisibility(row, newState: self.combinedModulesState && CombinedModulesWidget.current == .widgets)
+        let combined = self.combinedModulesState
+        let current = CombinedModulesWidget.current
+        self.combinedModulesView?.setRowVisibility(1, newState: combined)
+        // Stacked readings are arranged line by line; every other style shows whole modules.
+        for row in 2...4 {
+            self.combinedModulesView?.setRowVisibility(row, newState: combined && current == .readouts)
         }
-        self.combinedModulesView?.setRowVisibility(7, newState: self.combinedModulesState && CombinedModulesWidget.current == .widgets && self.combinedModulesAlternateDetails)
+        self.combinedModulesView?.setRowVisibility(5, newState: combined && current != .icon && current != .readouts)
+        for row in 6...9 {
+            self.combinedModulesView?.setRowVisibility(row, newState: combined && current == .widgets)
+        }
+        self.combinedModulesView?.setRowVisibility(10, newState: combined && current == .widgets && self.combinedModulesAlternateDetails)
+    }
+    
+    private func readingsChanged() {
+        self.readingLines.forEach { $0.reload() }
+        NotificationCenter.default.post(name: .moduleRearrange, object: nil, userInfo: nil)
+    }
+    
+    @objc private func toggleReadingsIcon(_ sender: NSControl) {
+        CombinedReading.showsIcon = controlState(sender)
+        NotificationCenter.default.post(name: .moduleRearrange, object: nil, userInfo: nil)
     }
     
     @objc private func toggleCombinedModulesWidget(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String, let widget = CombinedModulesWidget(rawValue: key) else { return }
         CombinedModulesWidget.current = widget
+        if widget == .readouts && self.combinedModulesState {
+            CombinedReading.turnOnSources()
+        }
         self.updateCombinedModulesSettings()
         NotificationCenter.default.post(name: .moduleRearrange, object: nil, userInfo: nil)
     }
@@ -502,7 +532,7 @@ class ApplicationSettings: NSStackView {
     
     @objc private func exportSettings() {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "Stats.plist"
+        panel.nameFieldStringValue = "PureStats.plist"
         panel.showsTagField = false
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.modalPanelWindow)))
         panel.begin { (result) in
@@ -872,5 +902,162 @@ private class ModulePreview: NSStackView {
     
     override func mouseExited(with: NSEvent) {
         NSCursor.arrow.set()
+    }
+}
+
+/// One line of the stacked menu bar item: its readings as pills, in order, and a + menu to add more.
+private final class ReadingLineEditor: NSStackView {
+    enum Line {
+        case top
+        case bottom
+    }
+    
+    private let line: Line
+    private let onChange: () -> Void
+    
+    private var readings: [CombinedReading] {
+        get { self.line == .top ? CombinedReading.top : CombinedReading.bottom }
+        set {
+            if self.line == .top { CombinedReading.top = newValue } else { CombinedReading.bottom = newValue }
+        }
+    }
+    private var otherReadings: [CombinedReading] {
+        get { self.line == .top ? CombinedReading.bottom : CombinedReading.top }
+        set {
+            if self.line == .top { CombinedReading.bottom = newValue } else { CombinedReading.top = newValue }
+        }
+    }
+    
+    init(_ line: Line, onChange: @escaping () -> Void) {
+        self.line = line
+        self.onChange = onChange
+        super.init(frame: .zero)
+        self.orientation = .horizontal
+        self.spacing = 6
+        self.reload()
+        NotificationCenter.default.addObserver(self, selector: #selector(self.modulesChanged), name: .toggleModule, object: nil)
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    deinit {
+        NotificationCenter.default.removeObserver(self)
+    }
+    
+    // The module handles the same notification, so read its state once it has.
+    @objc private func modulesChanged() {
+        DispatchQueue.main.async { [weak self] in self?.reload() }
+    }
+    
+    func reload() {
+        self.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        
+        self.readings.forEach { reading in
+            let pill = NSButton(title: localizedString(reading.shortName), target: self, action: #selector(self.showPillMenu))
+            pill.bezelStyle = .inline
+            pill.controlSize = .regular
+            pill.identifier = NSUserInterfaceItemIdentifier(reading.rawValue)
+            pill.setAccessibilityLabel(localizedString(reading.name))
+            // Faded like a hidden widget: the reading stays in place but is not shown while its module is off.
+            pill.alphaValue = reading.isAvailable ? 1 : 0.4
+            self.addArrangedSubview(pill)
+        }
+        
+        let unused = CombinedReading.allCases.filter {
+            ($0.source?.available ?? false) && !self.readings.contains($0) && !self.otherReadings.contains($0)
+        }
+        guard self.readings.count < CombinedReading.perLine, !unused.isEmpty else { return }
+        
+        let add = NSPopUpButton(frame: .zero, pullsDown: true)
+        add.bezelStyle = .inline
+        add.isBordered = true
+        let title = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        title.image = iconFromSymbol(name: "plus", scale: .small)
+        add.menu?.addItem(title)
+        let combined = (NSApp.delegate as? AppDelegate)?.combinedView
+        unused.forEach { reading in
+            let item = NSMenuItem(title: localizedString(reading.name), action: #selector(self.addReading), keyEquivalent: "")
+            // The value it would show now, lighter, so it is clear what is being added.
+            if let value = combined?.currentValue(reading) {
+                let title = NSMutableAttributedString(string: localizedString(reading.name) + "   ", attributes: [.font: NSFont.menuFont(ofSize: 0)])
+                title.append(NSAttributedString(string: value, attributes: [.font: NSFont.menuFont(ofSize: 0), .foregroundColor: NSColor.secondaryLabelColor]))
+                item.attributedTitle = title
+            }
+            item.target = self
+            item.representedObject = reading.rawValue
+            add.menu?.addItem(item)
+        }
+        add.setAccessibilityLabel(localizedString("Add a reading"))
+        self.addArrangedSubview(add)
+    }
+    
+    @objc private func showPillMenu(_ sender: NSButton) {
+        guard let key = sender.identifier?.rawValue, let reading = CombinedReading(rawValue: key),
+              let index = self.readings.firstIndex(of: reading) else { return }
+        let menu = NSMenu()
+        
+        func item(_ title: String, _ action: Selector, enabled: Bool = true) {
+            let item = NSMenuItem(title: localizedString(title), action: enabled ? action : nil, keyEquivalent: "")
+            item.target = self
+            item.representedObject = reading.rawValue
+            item.isEnabled = enabled
+            menu.addItem(item)
+        }
+        if !reading.isAvailable, let source = reading.source, source.available {
+            let name = localizedString(source.name)
+            item(localizedString("Turn on %0", name), #selector(self.turnOnSource))
+            menu.addItem(.separator())
+        }
+        item("Move left", #selector(self.shiftLeft), enabled: index > 0)
+        item("Move right", #selector(self.shiftRight), enabled: index < self.readings.count - 1)
+        item(self.line == .top ? "Move to bottom line" : "Move to top line", #selector(self.moveToOtherLine), enabled: self.otherReadings.count < CombinedReading.perLine)
+        menu.addItem(.separator())
+        item("Remove", #selector(self.removeReading))
+        
+        menu.autoenablesItems = false
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.height + 4), in: sender)
+    }
+    
+    private func reading(_ sender: NSMenuItem) -> CombinedReading? {
+        (sender.representedObject as? String).flatMap { CombinedReading(rawValue: $0) }
+    }
+    
+    @objc private func turnOnSource(_ sender: NSMenuItem) {
+        self.reading(sender)?.turnOnSource()
+        self.onChange()
+    }
+    
+    @objc private func addReading(_ sender: NSMenuItem) {
+        guard let reading = self.reading(sender) else { return }
+        self.readings.append(reading)
+        reading.turnOnSource()
+        self.onChange()
+    }
+    
+    @objc private func removeReading(_ sender: NSMenuItem) {
+        guard let reading = self.reading(sender) else { return }
+        self.readings.removeAll { $0 == reading }
+        self.onChange()
+    }
+    
+    @objc private func shiftLeft(_ sender: NSMenuItem) {
+        guard let reading = self.reading(sender), let index = self.readings.firstIndex(of: reading), index > 0 else { return }
+        self.readings.swapAt(index, index - 1)
+        self.onChange()
+    }
+    
+    @objc private func shiftRight(_ sender: NSMenuItem) {
+        guard let reading = self.reading(sender), let index = self.readings.firstIndex(of: reading), index < self.readings.count - 1 else { return }
+        self.readings.swapAt(index, index + 1)
+        self.onChange()
+    }
+    
+    @objc private func moveToOtherLine(_ sender: NSMenuItem) {
+        guard let reading = self.reading(sender) else { return }
+        self.readings.removeAll { $0 == reading }
+        self.otherReadings.append(reading)
+        self.onChange()
     }
 }

@@ -170,9 +170,14 @@ public class SystemStats {
             self.logout()
         }
         
+        // This app does not offer the remote service and has no settings left to turn it off, so a
+        // sign-in from an earlier version is ended instead of resumed, and remote control and
+        // remote updates are switched off.
+        Store.shared.set(key: "remote_control", value: false)
+        Store.shared.set(key: "remote_update", value: false)
         if self.auth.hasCredentials() {
-            info("Found auth credentials for remote monitoring, starting Remote...", log: self.log)
-            self.start()
+            info("Found remote credentials from an earlier version, signing out", log: self.log)
+            self.logout()
         }
         
         NotificationCenter.default.addObserver(self, selector: #selector(self.successLogin), name: .remoteLoginSuccess, object: nil)
