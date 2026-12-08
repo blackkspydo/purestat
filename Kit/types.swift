@@ -529,8 +529,8 @@ public enum MenuBarItems {
     
     public static func setCombined(_ combined: Bool) {
         guard combined != self.combined else { return }
-        // Someone combining for the first time gets the compact readings rather than every widget side by side.
-        if combined && !Store.shared.exist(key: "CombinedModules_display") && !Store.shared.exist(key: "CombinedModules_icon") {
+        // One item is for saving room; every widget side by side would take as much as separate items.
+        if combined && CombinedModulesWidget.current == .widgets {
             CombinedModulesWidget.current = .readouts
         }
         Store.shared.set(key: "CombinedModules", value: combined)

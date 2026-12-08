@@ -226,9 +226,9 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
     /// One narrow item with the chosen readings stacked two to a column.
     private func updateReadouts() {
         guard self.menuBarItem != nil else { return }
-        let shown = CombinedReading.selected.compactMap { self.readout($0) }
+        let content = self.readoutContent()
         
-        if shown.isEmpty {
+        if content.isEmpty {
             if !(self.view.subviews.first is AppIcon) {
                 self.view.subviews.forEach({ $0.removeFromSuperview() })
                 self.view.addSubview(AppIcon())
@@ -244,40 +244,55 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
             self.view.subviews.forEach({ $0.removeFromSuperview() })
             self.view.addSubview(self.readouts)
         }
-        self.readouts.update(shown.map { $0.item })
+        self.readouts.update(content)
         self.view.setFrameSize(self.readouts.frame.size)
         if self.menuBarItem?.length != self.readouts.frame.width {
             self.menuBarItem?.length = self.readouts.frame.width
         }
-        
-        let description = shown.map { "\(localizedString($0.reading.name)): \($0.item.value)" }.joined(separator: "\n")
-        self.menuBarItem?.button?.toolTip = description
-        self.menuBarItem?.button?.setAccessibilityLabel(description)
+        self.menuBarItem?.button?.toolTip = content.description
+        self.menuBarItem?.button?.setAccessibilityLabel(content.description)
     }
     
-    private func readout(_ reading: CombinedReading) -> (reading: CombinedReading, item: CombinedReadoutsWidget.Item)? {
+    /// Temperatures on one line and the fans under them, as a thermal readout; any usage readings in columns beside it.
+    private func readoutContent() -> CombinedReadoutsWidget.Content {
+        let selected = CombinedReading.selected
         let enabled = modules.filter { $0.enabled }
         let sections = enabled.flatMap { $0.combinedSections }
-        func item(_ value: String, warning: NSColor? = nil) -> (CombinedReading, CombinedReadoutsWidget.Item) {
-            (reading, CombinedReadoutsWidget.Item(label: reading.label, value: value, template: reading.template, warning: warning))
+        var content = CombinedReadoutsWidget.Content()
+        var spoken: [String] = []
+        
+        var temperatures: [CombinedReadoutsWidget.Segment] = []
+        if let source = sections.compactMap({ $0 as? CombinedTemperatures_p }).first {
+            for reading in selected where reading == .cpuTemperature || reading == .gpuTemperature {
+                guard let entry = source.moduleTemperatures[reading == .cpuTemperature ? .CPU : .GPU] else { continue }
+                // The temperature card only colours a reading once it runs hot.
+                temperatures.append(.init(text: entry.text, warning: entry.color == .secondaryLabelColor ? nil : entry.color))
+                spoken.append("\(localizedString(reading.name)): \(entry.text)")
+            }
+        }
+        if !temperatures.isEmpty {
+            let template = Array(repeating: "100°", count: temperatures.count).joined(separator: " / ")
+            content.thermal.append(.init(segments: temperatures.enumerated().flatMap { i, t in i == 0 ? [t] : [.init(text: " / ", warning: nil), t] }, template: template))
+        }
+        if selected.contains(.fan), self.hasFans, let fans = sections.first(where: { $0.sectionTitle == "Fans" }) {
+            let value = fans.sectionValue
+            let text = value.hasPrefix("0 ") ? localizedString("Fans off") : value.replacingOccurrences(of: "RPM", with: "rpm")
+            content.thermal.append(.init(segments: [.init(text: text, warning: nil)], template: "9.9k rpm"))
+            spoken.append("\(localizedString(CombinedReading.fan.name)): \(text)")
         }
         
-        switch reading {
-        case .cpuTemperature, .gpuTemperature:
-            guard let source = sections.compactMap({ $0 as? CombinedTemperatures_p }).first,
-                  let entry = source.moduleTemperatures[reading == .cpuTemperature ? .CPU : .GPU] else { return nil }
-            // The temperature card only colours a reading once it runs hot.
-            return item(entry.text, warning: entry.color == .secondaryLabelColor ? nil : entry.color)
-        case .fan:
-            guard self.hasFans, let fans = sections.first(where: { $0.sectionTitle == "Fans" }) else { return nil }
-            return item(fans.sectionValue.replacingOccurrences(of: " RPM", with: ""))
-        case .cpu, .gpu, .ram, .disk, .battery:
+        for reading in selected {
             guard let type = reading.module, enabled.contains(where: { $0.moduleType == type }),
-                  let value = self.summaryValues[type], value.isFinite else { return nil }
+                  let value = self.summaryValues[type], value.isFinite else { continue }
             let level = min(max(value, 0), 1)
             let critical = type == .battery ? level < 0.1 : level > 0.9
-            return item("\(Int((level * 100).rounded()))%", warning: critical ? .systemRed : nil)
+            let text = "\(Int((level * 100).rounded()))%"
+            content.usage.append(.init(label: reading.label, segments: [.init(text: text, warning: critical ? .systemRed : nil)], template: "100%"))
+            spoken.append("\(localizedString(reading.name)): \(text)")
         }
+        
+        content.description = spoken.joined(separator: "\n")
+        return content
     }
     
     // call when popup appear/disappear
@@ -562,7 +577,7 @@ internal enum CombinedReading: String, CaseIterable {
     
     /// How many fit before the item grows wider than three columns.
     static let limit = 6
-    private static let fallback: [CombinedReading] = [.cpuTemperature, .fan, .cpu, .ram]
+    private static let fallback: [CombinedReading] = [.cpuTemperature, .gpuTemperature, .fan]
     
     static var selected: [CombinedReading] {
         get {
@@ -621,25 +636,39 @@ internal enum CombinedReading: String, CaseIterable {
     }
 }
 
-/// Readings in columns of two small lines, each a label and a value, the way a narrow menu bar item stays readable.
+/// A thermometer, temperatures over fan speed in two readable lines, and any usage readings in labelled columns beside them.
 internal final class CombinedReadoutsWidget: NSView {
-    struct Item: Equatable {
-        let label: String
-        let value: String
-        let template: String
+    struct Segment: Equatable {
+        let text: String
         let warning: NSColor?
     }
     
-    private var items: [Item] = []
-    private var columns: [(rows: ArraySlice<Item>, width: CGFloat)] = []
+    struct Line: Equatable {
+        var label: String? = nil
+        let segments: [Segment]
+        /// The widest the line can get, so the item keeps its width as numbers change.
+        let template: String
+    }
     
-    private let labelFont = NSFont.systemFont(ofSize: 8, weight: .semibold)
-    private let valueFont = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .semibold)
-    private let columnGap: CGFloat = 7
-    private let labelGap: CGFloat = 3
+    struct Content: Equatable {
+        var thermal: [Line] = []
+        var usage: [Line] = []
+        var description: String = ""
+        var isEmpty: Bool { self.thermal.isEmpty && self.usage.isEmpty }
+    }
+    
+    private var content = Content()
+    private var columns: [(lines: [Line], width: CGFloat)] = []
+    
+    private let font = NSFont.monospacedDigitSystemFont(ofSize: 10.5, weight: .medium)
+    private let labelFont = NSFont.systemFont(ofSize: 10.5, weight: .regular)
+    private let iconSize = NSSize(width: 9, height: 17)
+    private let columnGap: CGFloat = 8
+    private let labelGap: CGFloat = 4
     private let inset: CGFloat = 2
     
     private var textColor: NSColor { self.isDarkMode ? .white : .black }
+    private var showsIcon: Bool { !self.content.thermal.isEmpty }
     
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     
@@ -648,55 +677,70 @@ internal final class CombinedReadoutsWidget: NSView {
         self.needsDisplay = true
     }
     
-    func update(_ items: [Item]) {
-        guard items != self.items else { return }
-        let layoutChanged = items.map { [$0.label, $0.template] } != self.items.map { [$0.label, $0.template] }
-        self.items = items
-        if layoutChanged {
-            self.columns = stride(from: 0, to: items.count, by: 2).map { start in
-                let rows = items[start..<min(start + 2, items.count)]
-                let width = rows.map { self.width($0.label, self.labelFont) + self.labelGap + self.width($0.template, self.valueFont) }.max() ?? 0
-                return (rows, ceil(width))
-            }
-            let width = self.columns.reduce(0) { $0 + $1.width } + self.columnGap * CGFloat(max(self.columns.count - 1, 0)) + self.inset * 2
+    func update(_ content: Content) {
+        guard content != self.content else { return }
+        let shape: (Content) -> [String] = { c in (c.thermal + c.usage).map { "\($0.label ?? "")|\($0.template)" } + ["\(c.thermal.count)"] }
+        let reshaped = shape(content) != shape(self.content)
+        self.content = content
+        
+        var columns: [[Line]] = []
+        if !content.thermal.isEmpty { columns.append(content.thermal) }
+        stride(from: 0, to: content.usage.count, by: 2).forEach { columns.append(Array(content.usage[$0..<min($0 + 2, content.usage.count)])) }
+        let widths = reshaped ? columns.map { ceil($0.map { self.width(of: $0) }.max() ?? 0) } : self.columns.map { $0.width }
+        self.columns = zip(columns, widths).map { ($0, $1) }
+        
+        if reshaped {
+            let icon = self.showsIcon ? self.iconSize.width + 5 : 0
+            let width = icon + widths.reduce(0, +) + self.columnGap * CGFloat(max(widths.count - 1, 0)) + self.inset * 2
             self.setFrameSize(NSSize(width: width, height: Constants.Widget.height))
-        } else {
-            self.columns = self.columns.enumerated().map { i, column in
-                (items[(i * 2)..<min(i * 2 + 2, items.count)], column.width)
-            }
         }
         self.needsDisplay = true
     }
     
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        let lineHeight: CGFloat = 11
-        let top = (self.bounds.height / 2).rounded()
-        let rowsY: [CGFloat] = [top, top - lineHeight]
-        
         var x = self.inset
+        
+        if self.showsIcon, let symbol = NSImage(systemSymbolName: "thermometer.medium", accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)) {
+            let tinted = NSImage(size: symbol.size, flipped: false) { rect in
+                symbol.draw(in: rect)
+                self.textColor.set()
+                rect.fill(using: .sourceAtop)
+                return true
+            }
+            let height = min(self.iconSize.height, self.bounds.height - 4)
+            let width = height * symbol.size.width / symbol.size.height
+            tinted.draw(in: NSRect(x: x + (self.iconSize.width - width) / 2, y: ((self.bounds.height - height) / 2).rounded(), width: width, height: height))
+            x += self.iconSize.width + 5
+        }
+        
+        let lineHeight: CGFloat = 11
+        let middle = (self.bounds.height / 2).rounded()
         for column in self.columns {
-            // A lone reading in the last column sits on the middle line.
-            let ys = column.rows.count == 1 ? [((self.bounds.height - lineHeight) / 2).rounded()] : rowsY
-            for (item, y) in zip(column.rows, ys) {
-                let value = NSAttributedString(string: item.value, attributes: [
-                    .font: self.valueFont,
-                    .foregroundColor: item.warning ?? self.textColor
-                ])
-                let label = NSAttributedString(string: item.label, attributes: [
-                    .font: self.labelFont,
-                    .foregroundColor: self.textColor.withAlphaComponent(0.7)
-                ])
-                let valueWidth = value.size().width
-                value.draw(at: NSPoint(x: x + column.width - valueWidth, y: y - 1))
-                label.draw(at: NSPoint(x: x, y: y + 0.5))
+            // Two lines share the middle; a single one sits on it.
+            let ys: [CGFloat] = column.lines.count == 1 ? [middle - lineHeight / 2 - 1] : [middle - 1, middle - lineHeight - 1]
+            for (line, y) in zip(column.lines, ys) {
+                let value = NSMutableAttributedString()
+                line.segments.forEach {
+                    value.append(NSAttributedString(string: $0.text, attributes: [.font: self.font, .foregroundColor: $0.warning ?? self.textColor]))
+                }
+                if let label = line.label {
+                    NSAttributedString(string: label, attributes: [.font: self.labelFont, .foregroundColor: self.textColor.withAlphaComponent(0.65)])
+                        .draw(at: NSPoint(x: x, y: y))
+                    value.draw(at: NSPoint(x: x + column.width - value.size().width, y: y))
+                } else {
+                    value.draw(at: NSPoint(x: x, y: y))
+                }
             }
             x += column.width + self.columnGap
         }
     }
     
-    private func width(_ text: String, _ font: NSFont) -> CGFloat {
-        NSAttributedString(string: text, attributes: [.font: font]).size().width
+    private func width(of line: Line) -> CGFloat {
+        let value = NSAttributedString(string: line.template, attributes: [.font: self.font]).size().width
+        guard let label = line.label else { return value }
+        return NSAttributedString(string: label, attributes: [.font: self.labelFont]).size().width + self.labelGap + value
     }
 }
 
