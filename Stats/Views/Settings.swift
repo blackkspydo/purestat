@@ -27,7 +27,8 @@ class SettingsWindow: NSWindow, NSWindowDelegate, NSToolbarDelegate {
     private let sidebarView: SidebarView = SidebarView(frame: NSRect(x: 0, y: 0, width: 180, height: 480))
     
     private var dashboard: NSView = Dashboard()
-    private var settings: ApplicationSettings = ApplicationSettings()
+    private var settings: ApplicationSettings = ApplicationSettings(page: .general)
+    private lazy var menuBarSettings: ApplicationSettings = ApplicationSettings(page: .menuBar)
     
     private var toggleButton: NSControl? = nil
     private var activeModuleName: String? = nil
@@ -204,7 +205,7 @@ class SettingsWindow: NSWindow, NSWindowDelegate, NSToolbarDelegate {
         self.makeKeyAndOrderFront(nil)
         
         if var name = module {
-            if name == "Combined modules" { name = "Dashboard" }
+            if name == "Combined modules" { name = "Menu Bar" }
             self.sidebarView.openMenu(name)
         }
         self.updateReaderVisibility()
@@ -230,6 +231,11 @@ class SettingsWindow: NSWindow, NSWindowDelegate, NSToolbarDelegate {
                 self.activeModuleName = nil
                 self.settings.viewWillAppear()
                 view = self.settings
+                self.toggleButton?.isHidden = true
+                self.settingsPreviewButton?.isHidden = true
+            } else if title == "Menu Bar" {
+                self.activeModuleName = nil
+                view = self.menuBarSettings
                 self.toggleButton?.isHidden = true
                 self.settingsPreviewButton?.isHidden = true
             }
@@ -360,6 +366,7 @@ private class SidebarView: NSStackView {
         
         self.scrollView.stackView.addArrangedSubview(MenuItem(icon: self.dashboardIcon, title: "Dashboard"))
         self.scrollView.stackView.addArrangedSubview(MenuItem(icon: self.settingsIcon, title: "General"))
+        self.scrollView.stackView.addArrangedSubview(MenuItem(icon: iconFromSymbol(name: "menubar.rectangle", scale: .large), title: "Menu Bar"))
         self.scrollView.stackView.addArrangedSubview(spacer)
         
         self.supportPopover.behavior = .transient
@@ -408,7 +415,7 @@ private class SidebarView: NSStackView {
         list.reversed().forEach { (m: Module) in
             if !m.available { return }
             let menu: NSView = MenuItem(icon: m.config.icon, title: m.config.name)
-            self.scrollView.stackView.insertArrangedSubview(menu, at: 3)
+            self.scrollView.stackView.insertArrangedSubview(menu, at: 4)
         }
     }
     
@@ -517,6 +524,8 @@ private class MenuItem: NSView {
             toolTip = localizedString("Open application settings")
         } else if title == "Dashboard" {
             toolTip = localizedString("Open dashboard")
+        } else if title == "Menu Bar" {
+            toolTip = localizedString("Open menu bar settings")
         } else {
             toolTip = localizedString("Open \(title) settings")
         }

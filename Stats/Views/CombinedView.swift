@@ -278,6 +278,11 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
         return content
     }
     
+    /// The reading as it would show in the menu bar, without its name, such as 48°C or 18%.
+    internal func currentValue(_ reading: CombinedReading) -> String? {
+        self.readoutPart(reading)?.segments.filter({ !$0.isLabel }).map({ $0.text }).joined()
+    }
+    
     private func readoutPart(_ reading: CombinedReading) -> (segments: [CombinedReadoutsWidget.Segment], template: [CombinedReadoutsWidget.Segment], spoken: String)? {
         let enabled = modules.filter { $0.enabled }
         let sections = enabled.flatMap { $0.combinedSections }
@@ -433,6 +438,10 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
     @objc private func listenForStateChange(_ notification: Notification) {
         guard notification.userInfo?["module"] == nil else { return }
         
+        if notification.name == .toggleOneView, self.status, CombinedModulesWidget.current == .readouts {
+            CombinedReading.turnOnSources()
+        }
+
         if self.status {
             self.enable()
         } else {
@@ -676,6 +685,19 @@ internal enum CombinedReading: String, CaseIterable {
     
     /// A reading shows only while its module is on.
     var isAvailable: Bool { self.source?.enabled ?? false }
+    
+    /// Turns on the module a reading comes from, as choosing the reading asks for it.
+    func turnOnSource() {
+        // While paused every module is off on purpose, and turning one on would resume.
+        guard let source = self.source, source.available, !source.enabled,
+              !Store.shared.bool(key: "pause", defaultValue: false) else { return }
+        NotificationCenter.default.post(name: .toggleModule, object: nil, userInfo: ["module": source.name, "state": true])
+    }
+    
+    /// Turns on every module the chosen readings need, so the item is never empty because of a module that is off.
+    static func turnOnSources() {
+        (self.top + self.bottom).forEach { $0.turnOnSource() }
+    }
 }
 
 /// One or two lines of readings beside an optional thermometer, the way a narrow menu bar item stays readable.
@@ -1423,11 +1445,26 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
             self.returnLent()
         }
         var content: NSView? = self.details[id]
-        if let module, self.showing, let view = module.lendPopup() {
-            self.lent = module
-            content = view
+        if let module, self.showing {
+            let view = module.lendPopup(reclaimed: { [weak self, weak module] in
+                guard let self, let module, self.lent === module else { return }
+                // Its own popup was opened, so the summary card stands in until it is selected again.
+                self.lent = nil
+                if let card = self.summaryCard(module) { self.show(card) }
+            })
+            if let view {
+                self.lent = module
+                content = view
+            } else {
+                content = self.summaryCard(module)
+            }
         }
         guard let content, scroll.documentView !== content else { return }
+        self.show(content)
+    }
+    
+    private func show(_ content: NSView) {
+        guard let scroll = self.detailScroll else { return }
         scroll.documentView = content
         if let popup = content as? PopupWrapper {
             popup.resizeToFitContent()
@@ -1439,5 +1476,19 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
                 content.trailingAnchor.constraint(equalTo: scroll.contentView.trailingAnchor)
             ])
         }
+    }
+    
+    /// The module's compact card, for when its full popup is not available here.
+    private func summaryCard(_ module: Module) -> NSView? {
+        guard let portal = module.portal else { return nil }
+        let card = CombinedCard()
+        card.edgeInsets = NSEdgeInsets(top: 6, left: 6, bottom: 6, right: 6)
+        card.addArrangedSubview(portal)
+        let box = FlippedStackView()
+        box.orientation = .vertical
+        box.alignment = .width
+        box.translatesAutoresizingMaskIntoConstraints = false
+        box.addArrangedSubview(card)
+        return box
     }
 }

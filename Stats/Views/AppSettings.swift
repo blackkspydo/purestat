@@ -83,11 +83,17 @@ class ApplicationSettings: NSStackView {
     private var CPUeTest: CPUStressTest = CPUStressTest(type: .efficiency)
     private var CPUpTest: CPUStressTest = CPUStressTest(type: .performance)
     private var CPUsTest: CPUStressTest = CPUStressTest(type: .super)
-    private var GPUTest: GPUStressTest? = GPUStressTest()
+    private lazy var GPUTest: GPUStressTest? = GPUStressTest()
     
     private var planField: NSTextField?
     
-    init() {
+    /// The settings window shows the app's own settings and the menu bar's as two sidebar entries.
+    enum Page {
+        case general
+        case menuBar
+    }
+    
+    init(page: Page) {
         super.init(frame: NSRect(x: 0, y: 0, width: Constants.Settings.width, height: Constants.Settings.height))
         self.translatesAutoresizingMaskIntoConstraints = false
         
@@ -100,21 +106,39 @@ class ApplicationSettings: NSStackView {
         )
         scrollView.stackView.spacing = Constants.Settings.margin
         
-        scrollView.stackView.addArrangedSubview(self.informationView())
+        switch page {
+        case .general:
+            self.addGeneral(to: scrollView.stackView)
+        case .menuBar:
+            self.addMenuBar(to: scrollView.stackView)
+        }
+        self.addArrangedSubview(scrollView)
         
-        self.updateSelector = self.selectView(
-            action: #selector(self.toggleUpdateInterval),
-            items: AppUpdateIntervals,
-            selected: self.updateIntervalValue
-        )
+        NotificationCenter.default.addObserver(self, selector: #selector(self.toggleUninstallHelperButton), name: .fanHelperState, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(self.handleRemoteState), name: .remoteState, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(self.menuBarItemsChanged), name: .toggleOneView, object: nil)
+    }
+    
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    
+    deinit {
+        NotificationCenter.default.removeObserver(self, name: .fanHelperState, object: nil)
+        NotificationCenter.default.removeObserver(self, name: .remoteState, object: nil)
+        NotificationCenter.default.removeObserver(self, name: .toggleOneView, object: nil)
+    }
+    
+    private func addGeneral(to stack: NSStackView) {
+        stack.addArrangedSubview(self.informationView())
+        
         self.startAtLoginBtn = self.switchView(
             action: #selector(self.toggleLaunchAtLogin),
             state: LaunchAtLogin.isEnabled
         )
         
-        scrollView.stackView.addArrangedSubview(PreferencesSection([
-            PreferencesRow(localizedString("Check for updates"), component: self.updateSelector!),
-            PreferencesRow(localizedString("Temperature"), component: self.selectView(
+        stack.addArrangedSubview(PreferencesSection([
+            PreferencesRow(localizedString("Temperature unit"), component: self.selectView(
                 action: #selector(self.toggleTemperatureUnits),
                 items: TemperatureUnits,
                 selected: self.temperatureUnitsValue
@@ -124,16 +148,70 @@ class ApplicationSettings: NSStackView {
                 state: Store.shared.bool(key: "dockIcon", defaultValue: false)
             )),
             PreferencesRow(localizedString("Start at login"), component: self.startAtLoginBtn!),
-            PreferencesRow(localizedString("Keep the menubar items position"), component: self.switchView(
+            PreferencesRow(localizedString("Remember menu bar item positions"), component: self.switchView(
                 action: #selector(self.toggleMenuBarPosition),
                 state: self.keepMenuBarPosition
             )),
-            PreferencesRow("macOS widgets", component: self.switchView(
+            PreferencesRow(localizedString("Send data to macOS widgets"), component: self.switchView(
                 action: #selector(self.toggleSystemWidgetsUpdatesState),
                 state: self.systemWidgetsUpdatesState
             ))
         ]))
         
+        stack.addArrangedSubview(PreferencesSection(title: localizedString("Settings"), [
+            PreferencesRow(
+                localizedString("Export settings"),
+                component: self.buttonView(#selector(self.exportSettings), text: localizedString("Save"))
+            ),
+            PreferencesRow(
+                localizedString("Import settings"),
+                component: self.buttonView(#selector(self.importSettings), text: localizedString("Choose file"))
+            ),
+            PreferencesRow(
+                localizedString("Reset settings"),
+                component: self.buttonView(#selector(self.resetSettings), text: localizedString("Reset"))
+            )
+        ]))
+        
+        self.fanHelperView = PreferencesSection([
+            PreferencesRow(
+                localizedString("Uninstall fan helper"),
+                component: self.buttonView(#selector(self.uninstallHelper(_:)), text: localizedString("Uninstall"))
+            )
+        ])
+        stack.addArrangedSubview(self.fanHelperView!)
+        
+        let CPUeButton = self.buttonView(#selector(self.toggleCPUeStressTest), text: localizedString("Run"))
+        let CPUpButton = self.buttonView(#selector(self.toggleCPUpStressTest), text: localizedString("Run"))
+        let CPUsButton = self.buttonView(#selector(self.toggleCPUsStressTest), text: localizedString("Run"))
+        let GPUButton = self.buttonView(#selector(self.toggleGPUStressTest), text: localizedString("Run"))
+        
+        self.CPUeButton = CPUeButton
+        self.CPUpButton = CPUpButton
+        self.CPUsButton = CPUsButton
+        self.GPUButton = GPUButton
+        
+        let cpu = SystemKit.shared.device.info.cpu
+        var tests: [PreferencesRow] = []
+        if (cpu?.eCores ?? 0) > 0 {
+            tests.append(PreferencesRow(localizedString("Efficiency cores"), component: CPUeButton))
+        }
+        if (cpu?.pCores ?? 1) > 0 {
+            tests.append(PreferencesRow(localizedString("Performance cores"), component: CPUpButton))
+        }
+        if (cpu?.sCores ?? 0) > 0 {
+            tests.append(PreferencesRow(localizedString("Super cores"), component: CPUsButton))
+        }
+        if self.GPUTest != nil {
+            tests.append(PreferencesRow(localizedString("GPU"), component: GPUButton))
+        }
+        
+        #if arch(arm64)
+        stack.addArrangedSubview(PreferencesSection(title: localizedString("Stress tests"), tests))
+        #endif
+    }
+    
+    private func addMenuBar(to stack: NSStackView) {
         let menuBarItems = NSSegmentedControl(
             labels: [localizedString("Separate"), localizedString("One item")],
             trackingMode: .selectOne,
@@ -173,121 +251,23 @@ class ApplicationSettings: NSStackView {
                 action: #selector(self.toggleCombinedModulesSeparator),
                 state: self.combinedModulesSeparator
             )),
-            PreferencesRow(localizedString("Combined details"), component: self.switchView(
+            PreferencesRow(localizedString("One popup for all modules"), component: self.switchView(
                 action: #selector(self.toggleCombinedModulesPopup),
                 state: self.combinedModulesPopup
             )),
-            PreferencesRow(localizedString("Alternate details on click"), component: self.switchView(
+            PreferencesRow(localizedString("Hold a key for the other popup"), component: self.switchView(
                 action: #selector(self.toggleCombinedModulesAlternateDetails),
                 state: self.combinedModulesAlternateDetails
             )),
-            PreferencesRow(localizedString("Keyboard shortcut"), component: KeyboardShartcutView(
+            PreferencesRow(localizedString("Key to hold"), component: KeyboardShartcutView(
                 callback: self.setCombinedModulesModifierKeys,
                 value: self.combinedModulesModifierKeys,
                 modifierKeys: [58, 60]
             ))
         ])
-        scrollView.stackView.addArrangedSubview(self.combinedModulesView!)
-        scrollView.stackView.addArrangedSubview(self.glassSection())
+        stack.addArrangedSubview(self.combinedModulesView!)
+        stack.addArrangedSubview(self.glassSection())
         self.updateCombinedModulesSettings()
-        
-        self.remoteControlBtn = self.switchView(
-            action: #selector(self.toggleRemoteControlState),
-            state: SystemStats.shared.control
-        )
-        self.remoteUpdatesBtn = self.switchView(
-            action: #selector(self.toggleRemoteUpdateState),
-            state: SystemStats.shared.update
-        )
-        self.planField = self.textView(SystemStats.shared.plan?.rawValue.capitalized ?? "Free")
-        self.remoteView = PreferencesSection(title: "System Stats", [
-            PreferencesRow(localizedString("Authorization"), component: self.buttonView(#selector(self.loginToRemote), text: localizedString("Sign in"))),
-            PreferencesRow(localizedString("Identificator"), component: self.textView(SystemStats.shared.id.uuidString)),
-            PreferencesRow(localizedString("Plan"), component: self.planField!),
-            PreferencesRow(localizedString("Monitoring"), component: self.switchView(
-                action: #selector(self.toggleRemoteMonitoringState),
-                state: SystemStats.shared.monitoring
-            )),
-            PreferencesRow(id: "monitoring_modules", component: self.buttonView(
-                #selector(self.selectRemoteMonitoringModules), text: localizedString("Modules")
-            )),
-            PreferencesRow(localizedString("Control"), component: self.remoteControlBtn!),
-            PreferencesRow(localizedString("Update"), component: self.remoteUpdatesBtn!),
-            PreferencesRow(component: self.buttonView(#selector(self.logoutFromRemote), text: localizedString("Sign out"))),
-            PreferencesRow(component: self.buttonView(#selector(self.deregisterFromRemote), text: localizedString("Deregister")))
-        ])
-        scrollView.stackView.addArrangedSubview(self.remoteView!)
-        for row in 1...8 {
-            self.remoteView?.setRowVisibility(row, newState: false)
-        }
-        
-        scrollView.stackView.addArrangedSubview(PreferencesSection(title: localizedString("Settings"), [
-            PreferencesRow(
-                localizedString("Export settings"),
-                component: self.buttonView(#selector(self.exportSettings), text: localizedString("Save"))
-            ),
-            PreferencesRow(
-                localizedString("Import settings"),
-                component: self.buttonView(#selector(self.importSettings), text: localizedString("Choose file"))
-            ),
-            PreferencesRow(
-                localizedString("Reset settings"),
-                component: self.buttonView(#selector(self.resetSettings), text: localizedString("Reset"))
-            )
-        ]))
-        
-        self.fanHelperView = PreferencesSection([
-            PreferencesRow(
-                localizedString("Uninstall fan helper"),
-                component: self.buttonView(#selector(self.uninstallHelper(_:)), text: localizedString("Uninstall"))
-            )
-        ])
-        scrollView.stackView.addArrangedSubview(self.fanHelperView!)
-        
-        self.addArrangedSubview(scrollView)
-        
-        let CPUeButton = self.buttonView(#selector(self.toggleCPUeStressTest), text: localizedString("Run"))
-        let CPUpButton = self.buttonView(#selector(self.toggleCPUpStressTest), text: localizedString("Run"))
-        let CPUsButton = self.buttonView(#selector(self.toggleCPUsStressTest), text: localizedString("Run"))
-        let GPUButton = self.buttonView(#selector(self.toggleGPUStressTest), text: localizedString("Run"))
-        
-        self.CPUeButton = CPUeButton
-        self.CPUpButton = CPUpButton
-        self.CPUsButton = CPUsButton
-        self.GPUButton = GPUButton
-        
-        let cpu = SystemKit.shared.device.info.cpu
-        var tests: [PreferencesRow] = []
-        if (cpu?.eCores ?? 0) > 0 {
-            tests.append(PreferencesRow(localizedString("Efficiency cores"), component: CPUeButton))
-        }
-        if (cpu?.pCores ?? 1) > 0 {
-            tests.append(PreferencesRow(localizedString("Performance cores"), component: CPUpButton))
-        }
-        if (cpu?.sCores ?? 0) > 0 {
-            tests.append(PreferencesRow(localizedString("Super cores"), component: CPUsButton))
-        }
-        if self.GPUTest != nil {
-            tests.append(PreferencesRow(localizedString("GPU"), component: GPUButton))
-        }
-        
-        #if arch(arm64)
-        scrollView.stackView.addArrangedSubview(PreferencesSection(title: localizedString("Stress tests"), tests))
-        #endif
-        
-        NotificationCenter.default.addObserver(self, selector: #selector(self.toggleUninstallHelperButton), name: .fanHelperState, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(self.handleRemoteState), name: .remoteState, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(self.menuBarItemsChanged), name: .toggleOneView, object: nil)
-    }
-    
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
-    
-    deinit {
-        NotificationCenter.default.removeObserver(self, name: .fanHelperState, object: nil)
-        NotificationCenter.default.removeObserver(self, name: .remoteState, object: nil)
-        NotificationCenter.default.removeObserver(self, name: .toggleOneView, object: nil)
     }
     
     internal func viewWillAppear() {
@@ -456,6 +436,9 @@ class ApplicationSettings: NSStackView {
     @objc private func toggleCombinedModulesWidget(_ sender: NSMenuItem) {
         guard let key = sender.representedObject as? String, let widget = CombinedModulesWidget(rawValue: key) else { return }
         CombinedModulesWidget.current = widget
+        if widget == .readouts && self.combinedModulesState {
+            CombinedReading.turnOnSources()
+        }
         self.updateCombinedModulesSettings()
         NotificationCenter.default.post(name: .moduleRearrange, object: nil, userInfo: nil)
     }
@@ -549,7 +532,7 @@ class ApplicationSettings: NSStackView {
     
     @objc private func exportSettings() {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "Stats.plist"
+        panel.nameFieldStringValue = "PureStats.plist"
         panel.showsTagField = false
         panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.modalPanelWindow)))
         panel.begin { (result) in
@@ -982,7 +965,9 @@ private final class ReadingLineEditor: NSStackView {
             self.addArrangedSubview(pill)
         }
         
-        let unused = CombinedReading.allCases.filter { $0.isAvailable && !self.readings.contains($0) && !self.otherReadings.contains($0) }
+        let unused = CombinedReading.allCases.filter {
+            ($0.source?.available ?? false) && !self.readings.contains($0) && !self.otherReadings.contains($0)
+        }
         guard self.readings.count < CombinedReading.perLine, !unused.isEmpty else { return }
         
         let add = NSPopUpButton(frame: .zero, pullsDown: true)
@@ -991,8 +976,15 @@ private final class ReadingLineEditor: NSStackView {
         let title = NSMenuItem(title: "", action: nil, keyEquivalent: "")
         title.image = iconFromSymbol(name: "plus", scale: .small)
         add.menu?.addItem(title)
+        let combined = (NSApp.delegate as? AppDelegate)?.combinedView
         unused.forEach { reading in
             let item = NSMenuItem(title: localizedString(reading.name), action: #selector(self.addReading), keyEquivalent: "")
+            // The value it would show now, lighter, so it is clear what is being added.
+            if let value = combined?.currentValue(reading) {
+                let title = NSMutableAttributedString(string: localizedString(reading.name) + "   ", attributes: [.font: NSFont.menuFont(ofSize: 0)])
+                title.append(NSAttributedString(string: value, attributes: [.font: NSFont.menuFont(ofSize: 0), .foregroundColor: NSColor.secondaryLabelColor]))
+                item.attributedTitle = title
+            }
             item.target = self
             item.representedObject = reading.rawValue
             add.menu?.addItem(item)
@@ -1033,14 +1025,14 @@ private final class ReadingLineEditor: NSStackView {
     }
     
     @objc private func turnOnSource(_ sender: NSMenuItem) {
-        guard let source = self.reading(sender)?.source else { return }
-        NotificationCenter.default.post(name: .toggleModule, object: nil, userInfo: ["module": source.name, "state": true])
+        self.reading(sender)?.turnOnSource()
         self.onChange()
     }
     
     @objc private func addReading(_ sender: NSMenuItem) {
         guard let reading = self.reading(sender) else { return }
         self.readings.append(reading)
+        reading.turnOnSource()
         self.onChange()
     }
     
