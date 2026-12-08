@@ -261,7 +261,7 @@ internal class Popup: PopupWrapper {
         
         let container: ProcessesView = ProcessesView(
             frame: NSRect(x: 0, y: 0, width: self.frame.width, height: self.processesHeight - Constants.Popup.separatorHeight),
-            values: [(localizedString("Usage"), nil)],
+            values: [(localizedString("Energy"), nil)],
             n: self.numberOfProcesses
         )
         container.heightAnchor.constraint(equalToConstant: container.frame.height).isActive = true
@@ -369,7 +369,8 @@ internal class Popup: PopupWrapper {
 
         for i in 0..<list.count {
             let process = list[i]
-            self.processes?.set(i, process, ["\(process.usage)%"])
+            // Energy impact as Activity Monitor shows it: a relative score, not a percentage.
+            self.processes?.set(i, process, [String(format: "%.1f", process.usage)])
         }
     }
 
