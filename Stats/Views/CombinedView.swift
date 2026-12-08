@@ -294,8 +294,8 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
             // The temperature card only colours a reading once it runs hot.
             let warning = entry.color == .secondaryLabelColor ? nil : entry.color
             // Named and with its unit like the usage readings, so CPU 48°C sits beside CPU 14%.
-            // The unit follows the Temperature setting; 105° is about as hot as a chip runs.
-            let widest = temperature(105)
+            // The unit follows the Temperature setting. Room is kept for two digits; the item widens past 99°.
+            let widest = temperature(99)
             let text = entry.text
             let label = CombinedReadoutsWidget.Segment(text: "\(reading.label) ", isLabel: true)
             return ([label, .init(text: text, warning: warning)], [label, .init(text: widest)], "\(localizedString(reading.name)): \(text)")
@@ -311,7 +311,7 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
             let critical = type == .battery ? level < 0.1 : level > 0.9
             let text = "\(Int((level * 100).rounded()))%"
             let label = CombinedReadoutsWidget.Segment(text: "\(reading.label) ", isLabel: true)
-            return ([label, .init(text: text, warning: critical ? .systemRed : nil)], [label, .init(text: "100%")], "\(localizedString(reading.name)): \(text)")
+            return ([label, .init(text: text, warning: critical ? .systemRed : nil)], [label, .init(text: "99%")], "\(localizedString(reading.name)): \(text)")
         }
     }
     
@@ -711,7 +711,7 @@ internal final class CombinedReadoutsWidget: NSView {
     
     struct Line: Equatable {
         let segments: [Segment]
-        /// The line at its widest, so the item keeps its width as numbers change.
+        /// The line with its usual widest values, so the item keeps its width as numbers change.
         let template: [Segment]
     }
     
@@ -742,10 +742,12 @@ internal final class CombinedReadoutsWidget: NSView {
     
     func update(_ content: Content) {
         guard content != self.content else { return }
-        let reshaped = content.lines.map { $0.template } != self.content.lines.map { $0.template } || content.showsIcon != self.content.showsIcon
+        let iconChanged = content.showsIcon != self.content.showsIcon
         self.content = content
-        if reshaped {
-            self.textWidth = ceil(content.lines.map { self.string($0.template).size().width }.max() ?? 0)
+        // Only a value past its usual width, such as 100%, widens the item, and only while it lasts.
+        let width = ceil(content.lines.map { max(self.string($0.template).size().width, self.string($0.segments).size().width) }.max() ?? 0)
+        if width != self.textWidth || iconChanged {
+            self.textWidth = width
             let icon = content.showsIcon ? self.iconWidth + self.iconGap : 0
             self.setFrameSize(NSSize(width: self.inset * 2 + icon + self.textWidth, height: Constants.Widget.height))
         }
