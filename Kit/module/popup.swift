@@ -190,6 +190,11 @@ public class PopupWindow: NSPanel, NSWindowDelegate {
         self.delegate = self
     }
     
+    /// Puts content that was shown elsewhere back into this window.
+    internal func reattach(_ view: Popup_p) {
+        self.viewController.setup(title: self.title, view: view)
+    }
+    
     /// Popover material and the standard headline size, for popups laid out as cards.
     public func useSystemStyle() {
         self.viewController.useSystemStyle()

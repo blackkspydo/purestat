@@ -664,6 +664,15 @@ internal enum CombinedReading: String, CaseIterable {
         default: return nil
         }
     }
+    
+    /// The module the reading comes from; temperatures and fans come from the sensors.
+    var source: Module? {
+        let type = self.module ?? .sensors
+        return modules.first { $0.moduleType == type }
+    }
+    
+    /// A reading shows only while its module is on.
+    var isAvailable: Bool { self.source?.enabled ?? false }
 }
 
 /// One or two lines of readings beside an optional thermometer, the way a narrow menu bar item stays readable.
@@ -994,11 +1003,9 @@ private final class CombinedCard: NSStackView {
 private final class CombinedRow: NSView {
     let id: String
     private let select: (String) -> Void
-    var open: ((String) -> Void)?
     private let titleField = LabelField("")
     private let detailField = LabelField("")
     private let valueField = LabelField("")
-    private var pending: DispatchWorkItem?
     
     var isSelected: Bool = false {
         didSet {
@@ -1061,35 +1068,8 @@ private final class CombinedRow: NSView {
         self.detailField.isHidden = detail.isEmpty
     }
     
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        self.trackingAreas.forEach { self.removeTrackingArea($0) }
-        self.addTrackingArea(NSTrackingArea(rect: self.bounds, options: [.mouseEnteredAndExited, .activeAlways], owner: self, userInfo: nil))
-    }
-    
-    // Resting on a line opens it; passing over it on the way to the details does not.
-    override func mouseEntered(with event: NSEvent) {
-        self.pending?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.select(self.id)
-        }
-        self.pending = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18, execute: work)
-    }
-    
-    override func mouseExited(with event: NSEvent) {
-        self.pending?.cancel()
-    }
-    
-    // A click on the line that is already open goes one level deeper, to the full popup.
     override func mouseDown(with event: NSEvent) {
-        self.pending?.cancel()
-        if self.isSelected {
-            self.open?(self.id)
-        } else {
-            self.select(self.id)
-        }
+        self.select(self.id)
     }
 }
 
@@ -1125,8 +1105,13 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
     private var rows: [String: CombinedRow] = [:]
     private var rowModules: [ModuleType: String] = [:]
     private var details: [String: NSView] = [:]
+    private var listModules: [String: Module] = [:]
     private var sections: [CombinedSection_p] = []
-    private let detail: NSStackView = NSStackView()
+    /// The list layout's details pane: the selected module's full popup, scrolled.
+    private var detailScroll: NSScrollView? = nil
+    /// The module whose popup content is in the details pane.
+    private var lent: Module? = nil
+    private var showing: Bool = false
     
     private let listWidth: CGFloat = 216
     private let gap: CGFloat = 8
@@ -1146,10 +1131,6 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
         self.distribution = .fill
         self.alignment = .width
         
-        self.detail.orientation = .vertical
-        self.detail.alignment = .width
-        self.detail.spacing = 0
-        
         self.reinit()
         
         NotificationCenter.default.addObserver(self, selector: #selector(self.reinit), name: .toggleModule, object: nil)
@@ -1166,10 +1147,22 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
     
     fileprivate func settings() -> NSView? { return nil }
     fileprivate func appear() {
+        self.showing = true
+        if self.detailScroll != nil {
+            self.select(self.selected)
+        }
         self.refreshValues()
         self.remeasure()
     }
-    fileprivate func disappear() {}
+    fileprivate func disappear() {
+        self.showing = false
+        self.returnLent()
+    }
+    
+    private func returnLent() {
+        self.lent?.returnPopup()
+        self.lent = nil
+    }
     fileprivate func setKeyboardShortcut(_ binding: [UInt16]) {
         self.keyboardShortcut = binding
         Store.shared.set(key: "CombinedModules_popup_keyboardShortcut", value: binding)
@@ -1230,8 +1223,10 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
     }
     
     @objc private func reinit() {
+        self.returnLent()
+        self.detailScroll = nil
+        self.listModules = [:]
         self.subviews.forEach({ $0.removeFromSuperview() })
-        self.detail.subviews.forEach({ $0.removeFromSuperview() })
         self.sections.forEach { $0.sectionChanged = nil }
         self.sections.forEach { ($0 as? CombinedTemperatures_p)?.temperaturesChanged = nil }
         self.bars = [:]
@@ -1363,53 +1358,83 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
             let fans = section.sectionTitle == "Fans"
             let row = CombinedRow(id: id, title: localizedString(section.sectionTitle), symbol: fans ? "fan.fill" : "thermometer.medium",
                                   color: fans ? .systemCyan : .systemRed, select: select)
-            row.open = { [weak self] _ in self?.openDetails(ModuleType.sensors.stringValue) }
             column.addArrangedSubview(row)
             self.rows[id] = row
-            self.details[id] = section
+            
+            let box = FlippedStackView()
+            box.orientation = .vertical
+            box.alignment = .width
+            box.translatesAutoresizingMaskIntoConstraints = false
+            box.addArrangedSubview(section)
+            self.details[id] = box
         }
         list.forEach { m in
-            guard let portal = m.portal else { return }
             let row = CombinedRow(id: m.name, title: localizedString(m.name), symbol: combinedSymbol(m.moduleType),
                                   color: combinedColor(m.moduleType), select: select)
             row.set(value: self.percent(m.moduleType), detail: "")
-            row.open = { [weak self] id in self?.openDetails(id) }
             column.addArrangedSubview(row)
             self.rows[m.name] = row
             self.rowModules[m.moduleType] = m.name
-            let card = CombinedCard()
-            card.edgeInsets = NSEdgeInsets(top: 6, left: 6, bottom: 6, right: 6)
-            card.addArrangedSubview(portal)
-            self.details[m.name] = card
+            self.listModules[m.name] = m
         }
         
-        // Tall enough for the tallest details, so the popup keeps one size whatever is selected.
-        let tallest = self.details.values.map({ $0.fittingSize.height }).max() ?? 0
+        // One height whatever is selected: the summary at the top of each popup shows, the rest scrolls.
         let listHeight = CGFloat(column.arrangedSubviews.count) * 38 - 2
-        let height = max(tallest + 16, listHeight)
+        let height = max(480, listHeight)
+        
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.borderType = .noBorder
+        scroll.hasVerticalScroller = true
+        scroll.hasHorizontalScroller = false
+        scroll.horizontalScrollElasticity = .none
+        scroll.autohidesScrollers = true
+        scroll.scrollerStyle = .overlay
+        scroll.widthAnchor.constraint(equalToConstant: Constants.Popup.width).isActive = true
+        scroll.heightAnchor.constraint(equalToConstant: height).isActive = true
+        self.detailScroll = scroll
         
         column.widthAnchor.constraint(equalToConstant: self.listWidth).isActive = true
-        self.detail.widthAnchor.constraint(equalToConstant: Constants.Popup.width).isActive = true
-        self.detail.heightAnchor.constraint(equalToConstant: height).isActive = true
         
-        let columns = NSStackView(views: [self.detail, column])
+        let columns = NSStackView(views: [scroll, column])
         columns.orientation = .horizontal
         columns.alignment = .top
         columns.spacing = self.gap
         
         let wanted = self.selected
-        self.select(self.details[wanted] != nil ? wanted : (self.sections.first.map({ "section:\($0.sectionTitle)" }) ?? list.first?.name ?? ""))
+        let known = self.details[wanted] != nil || self.listModules[wanted] != nil
+        self.select(known ? wanted : (self.sections.first.map({ "section:\($0.sectionTitle)" }) ?? list.first?.name ?? ""))
         return columns
     }
     
+    /// Selects a line of the list layout. A module's popup content is only borrowed while the popup is open,
+    /// so its readers do not run in the background.
     private func select(_ id: String) {
-        guard let view = self.details[id] else { return }
+        guard let scroll = self.detailScroll else { return }
+        let module = self.listModules[id]
+        guard module != nil || self.details[id] != nil else { return }
         self.selected = id
         self.rows.forEach { $0.value.isSelected = $0.key == id }
-        guard view.superview !== self.detail else { return }
-        self.detail.subviews.forEach({ $0.removeFromSuperview() })
-        self.detail.addArrangedSubview(view)
-        view.widthAnchor.constraint(equalTo: self.detail.widthAnchor).isActive = true
-        self.detail.addArrangedSubview(NSView())
+        
+        if let lent = self.lent, lent !== module {
+            self.returnLent()
+        }
+        var content: NSView? = self.details[id]
+        if let module, self.showing, let view = module.lendPopup() {
+            self.lent = module
+            content = view
+        }
+        guard let content, scroll.documentView !== content else { return }
+        scroll.documentView = content
+        if let popup = content as? PopupWrapper {
+            popup.resizeToFitContent()
+            popup.scroll(NSPoint(x: 0, y: popup.bounds.height))
+        } else {
+            NSLayoutConstraint.activate([
+                content.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
+                content.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
+                content.trailingAnchor.constraint(equalTo: scroll.contentView.trailingAnchor)
+            ])
+        }
     }
 }

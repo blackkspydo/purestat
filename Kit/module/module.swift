@@ -112,6 +112,7 @@ open class Module {
     private var readers: [Reader_p] = []
     private var popupVisible = false
     private var settingsVisible = false
+    private var popupLent = false
     
     public var summaryCallback: ((ModuleType, Double?) -> Void)? = nil
     
@@ -236,6 +237,7 @@ open class Module {
     public func disable() {
         guard self.available else { return }
         
+        self.returnPopup()
         self.enabled = false
         self.summaryCallback(nil)
         if !self.pauseState { // omit saving the disable state when toggle by pause, need for resume state restoration
@@ -337,6 +339,31 @@ open class Module {
         }
     }
     
+    /// Hands the module's full popup content to another window, such as the details pane of the
+    /// one-item popup. The readers run as if the popup were open until it is given back.
+    public func lendPopup() -> PopupWrapper? {
+        guard self.enabled, let view = self.popupView as? PopupWrapper else { return nil }
+        if !self.popupLent {
+            self.popup?.setIsVisible(false)
+            self.popupLent = true
+            view.removeFromSuperview()
+            view.prepareForDisplay()
+            self.popupVisibilityCallback(true)
+        }
+        return view
+    }
+    
+    /// Takes the lent popup content back into the module's own popup window.
+    public func returnPopup() {
+        guard self.popupLent, let view = self.popupView as? PopupWrapper else { return }
+        self.popupLent = false
+        view.disappear()
+        view.removeFromSuperview()
+        view.releaseContent()
+        self.popupVisibilityCallback(false)
+        self.popup?.reattach(view)
+    }
+    
     @objc private func listenForPopupToggle(_ notification: Notification) {
         guard let name = notification.userInfo?["module"] as? String,
               let buttonOrigin = notification.userInfo?["origin"] as? CGPoint,
@@ -345,6 +372,7 @@ open class Module {
             return
         }
         
+        self.returnPopup()
         if self.popup?.isVisible != true, let view = self.popupView as? PopupWrapper {
             view.prepareForDisplay()
         }
