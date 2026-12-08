@@ -12,26 +12,24 @@
 import Cocoa
 import Kit
 
-var textWidgetHelp = """
-<h2>Description</h2>
-You can use a combination of any of the variables.
-<h3>Examples:</h3>
-<ul>
-<li>$capacity.free/$capacity.total</li>
-<li>Free: $capacity.free ($percentage.used)</li>
-<li>Used: $capacity.used ($percentage.used)</li>
-</ul>
-<h2>Available variables</h2>
-<ul>
-<li><b>$capacity.free</b>: <small>Free space of active drive.</small></li>
-<li><b>$capacity.used</b>: <small>Used space of active drive.</small></li>
-<li><b>$capacity.total</b>: <small>Total space of active drive.</small></li>
-<li><b>$percentage.free</b>: <small>Free space (percentage) of active drive.</small></li>
-<li><b>$percentage.used</b>: <small>Used space (percentage) of active drive.</small></li>
-</ul>
-"""
+private let textPresets: [(name: String, template: String)] = [
+    ("Free of total", "$capacity.free/$capacity.total"),
+    ("Free space", "Free: $capacity.free ($percentage.used)"),
+    ("Used space", "Used: $capacity.used ($percentage.used)"),
+    ("Used percentage", "$percentage.used")
+]
 
-internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
+private let textVariableGroups: [(title: String, items: [TextWidgetVariable])] = [
+    ("Disk", [
+        TextWidgetVariable("$capacity.free", "Free space"),
+        TextWidgetVariable("$capacity.used", "Used space"),
+        TextWidgetVariable("$capacity.total", "Total space"),
+        TextWidgetVariable("$percentage.free", "Free %"),
+        TextWidgetVariable("$percentage.used", "Used %")
+    ])
+]
+
+internal class Settings: NSStackView, Settings_v {
     private let title: String
     
     private var removableState: Bool = false
@@ -55,7 +53,7 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
     
     private var list: [String] = []
     
-    private let textWidgetHelpPanel: HelpHUD = HelpHUD(textWidgetHelp)
+    private var textEditor: TextWidgetEditor? = nil
     
     public init(_ module: ModuleType) {
         self.title = module.stringValue
@@ -145,12 +143,13 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
         ]))
         
         if widgets.contains(where: { $0 == .text }) {
-            let textField = self.inputField(id: "text", value: self.textValue, placeholder: localizedString("This will be visible in the text widget"))
-            self.addArrangedSubview(PreferencesSection([
-                PreferencesRow(localizedString("Text widget value"), component: textField) { [weak self] in
-                    self?.textWidgetHelpPanel.show()
-                }
-            ]))
+            let editor = TextWidgetEditor(value: self.textValue, presets: textPresets, groups: textVariableGroups) { [weak self] value in
+                guard let self else { return }
+                self.textValue = value
+                Store.shared.set(key: "\(self.title)_textWidgetValue", value: value)
+            }
+            self.textEditor = editor
+            self.addArrangedSubview(editor.section())
         }
     }
     
@@ -168,23 +167,6 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
                 }
             }
         })
-    }
-    
-    private func inputField(id: String, value: String, placeholder: String) -> NSView {
-        let field: NSTextField = NSTextField()
-        field.identifier = NSUserInterfaceItemIdentifier(id)
-        field.widthAnchor.constraint(equalToConstant: 250).isActive = true
-        field.font = NSFont.systemFont(ofSize: 12, weight: .regular)
-        field.textColor = .textColor
-        field.isEditable = true
-        field.isSelectable = true
-        field.usesSingleLineMode = true
-        field.maximumNumberOfLines = 1
-        field.focusRingType = .none
-        field.stringValue = value
-        field.delegate = self
-        field.placeholderString = placeholder
-        return field
     }
     
     @objc private func changeNumberOfProcesses(_ sender: NSMenuItem) {
@@ -240,14 +222,5 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
         self.ATASMARTState = controlState(sender)
         Store.shared.set(key: "\(self.title)_ATASMART", value: self.ATASMARTState)
         self.callback()
-    }
-    
-    func controlTextDidChange(_ notification: Notification) {
-        if let field = notification.object as? NSTextField {
-            if field.identifier == NSUserInterfaceItemIdentifier("text") {
-                self.textValue = field.stringValue
-                Store.shared.set(key: "\(self.title)_textWidgetValue", value: self.textValue)
-            }
-        }
     }
 }

@@ -13,49 +13,56 @@ import Cocoa
 import Kit
 import SystemConfiguration
 
-var textWidgetHelp = """
-<h2>Description</h2>
-You can use a combination of any of the variables. There is only one limitation: there must be a space between each variable.
-<h3>Examples:</h3>
-<ul>
-<li>$addr.public - $status</li>
-<li>$addr.public - $wifi.ssid - $status</li>
-</ul>
-<h2>Available variables</h2>
-<ul>
-<li><b>$addr.public</b>: <small>Public IP address.</small></li>
-<li><b>$addr.publicV4</b>: <small>Public IPv4 address.</small></li>
-<li><b>$addr.publicV6</b>: <small>Public IPv6 address.</small></li>
-<li><b>$addr.private</b>: <small>Private/local IP address.</small></li>
-<li><b>$addr.privateV4</b>: <small>Private/local IPv4 address.</small></li>
-<li><b>$addr.privateV6</b>: <small>Private/local IPv6 address.</small></li>
-<li><b>$addr.countryCode</b>: <small>Country code based on the public IP address.</small></li>
-<li><b>$addr.flag</b>: <small>Emoji flag based on the country code.</small></li>
-<li><b>$interface.displayName</b>: <small>Network interface name.</small></li>
-<li><b>$interface.BSDName</b>: <small>BSD name of the network interface.</small></li>
-<li><b>$interface.address</b>: <small>MAC address of the network interface.</small></li>
-<li><b>$wifi.ssid</b>: <small>Wi-Fi network name.</small></li>
-<li><b>$wifi.bssid</b>: <small>MAC address of the Wi-Fi access point (BSSID).</small></li>
-<li><b>$wifi.RSSI</b>: <small>Signal strength of the Wi-Fi network (RSSI).</small></li>
-<li><b>$wifi.noise</b>: <small>Noise level of the Wi-Fi network.</small></li>
-<li><b>$wifi.transmitRate</b>: <small>Transmit rate (connection speed) of the Wi-Fi network.</small></li>
-<li><b>$wifi.standard</b>: <small>Wi-Fi standard (e.g., 802.11a/b/g/n/ac).</small></li>
-<li><b>$wifi.mode</b>: <small>Operating mode of the Wi-Fi (e.g., infrastructure, adhoc).</small></li>
-<li><b>$wifi.security</b>: <small>Type of security used by the Wi-Fi network.</small></li>
-<li><b>$wifi.channel</b>: <small>Wi-Fi channel being used.</small></li>
-<li><b>$wifi.channelBand</b>: <small>Frequency band of the Wi-Fi channel (e.g., 2.4 GHz, 5 GHz).</small></li>
-<li><b>$wifi.channelWidth</b>: <small>Channel width used in MHz.</small></li>
-<li><b>$wifi.channelNumber</b>: <small>Channel number used by the Wi-Fi network.</small></li>
-<li><b>$status</b>: <small>Network reachability: Online or Offline.</small></li>
-<li><b>$upload.total</b>: <small>Total amount of data uploaded over the connection.</small></li>
-<li><b>$upload</b>: <small>Current upload bandwidth used.</small></li>
-<li><b>$download.total</b>: <small>Total amount of data downloaded over the connection.</small></li>
-<li><b>$download</b>: <small>Current download bandwidth used.</small></li>
-<li><b>$type</b>: <small>Type of network connection (e.g., Ethernet, Wi-Fi, Cellular).</small></li>
-<li><b>$icmp.status</b>: <small>Connectivity check result: Online or Offline.</small></li>
-<li><b>$icmp.latency</b>: <small>ICMP latency.</small></li>
-</ul>
-"""
+private let textPresets: [(name: String, template: String)] = [
+    ("Public IP and status", "$addr.public - $status"),
+    ("Public IP, Wi-Fi and status", "$addr.public - $wifi.ssid - $status"),
+    ("Download and upload", "↓ $download ↑ $upload"),
+    ("Wi-Fi name", "$wifi.ssid")
+]
+
+private let textVariableGroups: [(title: String, items: [TextWidgetVariable])] = [
+    ("Traffic", [
+        TextWidgetVariable("$download", "Download speed"),
+        TextWidgetVariable("$upload", "Upload speed"),
+        TextWidgetVariable("$download.total", "Total downloaded"),
+        TextWidgetVariable("$upload.total", "Total uploaded")
+    ]),
+    ("Status", [
+        TextWidgetVariable("$status", "Online or offline"),
+        TextWidgetVariable("$type", "Connection type"),
+        TextWidgetVariable("$icmp.status", "Connectivity check"),
+        TextWidgetVariable("$icmp.latency", "Latency")
+    ]),
+    ("Address", [
+        TextWidgetVariable("$addr.public", "Public IP"),
+        TextWidgetVariable("$addr.publicV4", "Public IPv4"),
+        TextWidgetVariable("$addr.publicV6", "Public IPv6"),
+        TextWidgetVariable("$addr.private", "Local IP"),
+        TextWidgetVariable("$addr.privateV4", "Local IPv4"),
+        TextWidgetVariable("$addr.privateV6", "Local IPv6"),
+        TextWidgetVariable("$addr.countryCode", "Country code"),
+        TextWidgetVariable("$addr.flag", "Country flag")
+    ]),
+    ("Wi-Fi", [
+        TextWidgetVariable("$wifi.ssid", "Network name"),
+        TextWidgetVariable("$wifi.RSSI", "Signal strength"),
+        TextWidgetVariable("$wifi.noise", "Noise"),
+        TextWidgetVariable("$wifi.transmitRate", "Transmit rate"),
+        TextWidgetVariable("$wifi.standard", "Wi-Fi standard"),
+        TextWidgetVariable("$wifi.security", "Security"),
+        TextWidgetVariable("$wifi.mode", "Mode"),
+        TextWidgetVariable("$wifi.channel", "Channel"),
+        TextWidgetVariable("$wifi.channelBand", "Band"),
+        TextWidgetVariable("$wifi.channelWidth", "Channel width"),
+        TextWidgetVariable("$wifi.channelNumber", "Channel number"),
+        TextWidgetVariable("$wifi.bssid", "Access point (BSSID)")
+    ]),
+    ("Interface", [
+        TextWidgetVariable("$interface.displayName", "Interface name"),
+        TextWidgetVariable("$interface.BSDName", "BSD name"),
+        TextWidgetVariable("$interface.address", "MAC address")
+    ])
+]
 
 internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
     private var numberOfProcesses: Int = 8
@@ -85,7 +92,7 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
     private let title: String
     private var section: PreferencesSection? = nil
     private var widgetThresholdSection: PreferencesSection? = nil
-    private let textWidgetHelpPanel: HelpHUD = HelpHUD(textWidgetHelp)
+    private var textEditor: TextWidgetEditor? = nil
     
     private var list: [Network_interface] = []
     
@@ -253,12 +260,13 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
         ]))
         
         if widgets.contains(where: { $0 == .text }) {
-            let textField = self.inputField(id: "text", value: self.textValue, placeholder: localizedString("This will be visible in the text widget"))
-            self.addArrangedSubview(PreferencesSection([
-                PreferencesRow(localizedString("Text widget value"), component: textField) { [weak self] in
-                    self?.textWidgetHelpPanel.show()
-                }
-            ]))
+            let editor = TextWidgetEditor(value: self.textValue, presets: textPresets, groups: textVariableGroups) { [weak self] value in
+                guard let self else { return }
+                self.textValue = value
+                Store.shared.set(key: "\(self.title)_textWidgetValue", value: value)
+            }
+            self.textEditor = editor
+            self.addArrangedSubview(editor.section())
         }
     }
     
@@ -345,9 +353,6 @@ internal class Settings: NSStackView, Settings_v, NSTextFieldDelegate {
                     Store.shared.set(key: "\(self.title)_ICMPHost", value: self.connectivityICMPHost)
                     self.connectivityHostCallback(self.connectivityICMPHost.isEmpty)
                 }
-            } else if field.identifier == NSUserInterfaceItemIdentifier("text") {
-                self.textValue = field.stringValue
-                Store.shared.set(key: "\(self.title)_textWidgetValue", value: self.textValue)
             }
         }
     }
