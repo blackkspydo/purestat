@@ -823,12 +823,16 @@ internal final class FanControlView: FanCard, CombinedSection_p {
 
 /// The few temperatures worth a glance: hottest CPU and GPU, storage and battery,
 /// one small tile each. Clicking any of them opens the full sensor list.
-internal final class TemperatureSummaryView: NSStackView, CombinedSection_p {
+internal final class TemperatureSummaryView: NSStackView, CombinedSection_p, CombinedTemperatures_p {
     let sectionTitle: String = "Temperature"
     var sectionChanged: (() -> Void)?
     private(set) var sectionValue: String = "–"
     private(set) var sectionDetail: String = ""
     var showsDetail: Bool = false
+
+    private(set) var moduleTemperatures: [ModuleType: (text: String, color: NSColor)] = [:]
+    var temperaturesChanged: (() -> Void)?
+    private let modules: [String: ModuleType] = ["CPU": .CPU, "GPU": .GPU, "SSD": .disk, "Battery": .battery, "RAM": .RAM]
 
     private var tiles: [String: BentoTile] = [:]
     private let order = ["CPU", "GPU", "SSD", "Battery"]
@@ -885,6 +889,8 @@ internal final class TemperatureSummaryView: NSStackView, CombinedSection_p {
         if let value = temperatures.first(where: { $0.name == "NAND" })?.value { result["SSD"] = value }
         // "Battery" on Intel, "Battery 1" and "Battery 2" on Apple silicon: the warmest cell counts.
         if let value = temperatures.filter({ $0.name.hasPrefix("Battery") }).map({ $0.value }).max() { result["Battery"] = value }
+        // Only lent to the memory tile; it gets no tile of its own.
+        if let value = temperatures.filter({ $0.name.hasPrefix("Memory") }).map({ $0.value }).max() { result["RAM"] = value }
         return result
     }
 
@@ -893,11 +899,22 @@ internal final class TemperatureSummaryView: NSStackView, CombinedSection_p {
         value >= 95 ? .systemRed : value >= 85 ? .systemOrange : .controlAccentColor
     }
 
+    private func text(_ value: Double) -> String {
+        temperature(value).replacingOccurrences(of: "C", with: "").replacingOccurrences(of: "F", with: "")
+    }
+
     private func show(_ readings: [String: Double]) {
+        var shared: [ModuleType: (text: String, color: NSColor)] = [:]
+        readings.forEach { name, value in
+            guard let module = self.modules[name] else { return }
+            shared[module] = (self.text(value), value >= 85 ? self.color(value) : .secondaryLabelColor)
+        }
+        self.moduleTemperatures = shared
+        self.temperaturesChanged?()
         if self.window?.isVisible ?? true {
             readings.forEach { name, value in
                 guard let tile = self.tiles[name] else { return }
-                tile.value.stringValue = temperature(value).replacingOccurrences(of: "C", with: "").replacingOccurrences(of: "F", with: "")
+                tile.value.stringValue = self.text(value)
                 tile.bar.fraction = Swift.max(0.04, (value - self.scale.lowerBound) / (self.scale.upperBound - self.scale.lowerBound))
                 tile.bar.color = self.color(value)
                 tile.glyph.contentTintColor = value >= 85 ? self.color(value) : .secondaryLabelColor

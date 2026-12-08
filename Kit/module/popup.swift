@@ -544,7 +544,7 @@ internal class HeaderView: NSStackView {
         settings.bezelStyle = .regularSquare
         settings.translatesAutoresizingMaskIntoConstraints = false
         settings.imageScaling = .scaleNone
-        settings.image = iconFromSymbol(name: "command", scale: .large)
+        settings.image = iconFromSymbol(name: "slider.horizontal.3", scale: .large)
         settings.contentTintColor = .lightGray
         settings.isBordered = false
         settings.action = #selector(self.openSettings)
@@ -623,7 +623,7 @@ internal class HeaderView: NSStackView {
         }
         
         button.action = #selector(self.openActivityMonitor)
-        button.image = iconFromSymbol(name: "chart.bar.fill", scale: .medium)
+        button.image = iconFromSymbol(name: "waveform.path.ecg", scale: .large)
         button.toolTip = localizedString("Open Activity Monitor")
     }
     

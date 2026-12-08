@@ -42,10 +42,10 @@ public struct FanCurveConfig: Codable, Equatable {
         points: [FanCurvePoint],
         smoothing: Double = 0.4,
         engageSamples: Int = 3,
-        releaseDelta: Double = 8,
-        releaseHold: TimeInterval = 30,
-        downDelta: Double = 3,
-        downHold: TimeInterval = 15,
+        releaseDelta: Double = 5,
+        releaseHold: TimeInterval = 15,
+        downDelta: Double = 2,
+        downHold: TimeInterval = 6,
         ceiling: Double = 105
     ) {
         self.points = points

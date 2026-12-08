@@ -30,7 +30,7 @@ internal class UpdateWindow: NSWindow, NSWindowDelegate {
             defer: true
         )
         
-        self.title = "PureStats"
+        self.title = "purestat."
         self.contentViewController = self.viewController
         self.titlebarAppearsTransparent = true
         self.isReleasedWhenClosed = false

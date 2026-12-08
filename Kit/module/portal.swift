@@ -28,6 +28,13 @@ public protocol CombinedSection_p: NSView {
     var sectionChanged: (() -> Void)? { get set }
 }
 
+/// A section whose temperatures can be shown on the other modules' tiles instead of in tiles of its own.
+public protocol CombinedTemperatures_p: AnyObject {
+    var moduleTemperatures: [ModuleType: (text: String, color: NSColor)] { get }
+    /// Called on the main queue after every reading.
+    var temperaturesChanged: (() -> Void)? { get set }
+}
+
 open class PortalWrapper: NSStackView, Portal_p {
     public var name: String
     public var height: CGFloat
@@ -236,6 +243,32 @@ public final class BentoTile: BentoBox {
     public let value = LabelField("")
     /// The small symbol of a compact tile, tinted by the caller.
     public let glyph = NSImageView()
+    /// A second, smaller reading beside the value, such as the module's temperature.
+    private let note = LabelField("")
+    private let noteGlyph = NSImageView()
+    private var noteWidth: NSLayoutConstraint?
+    private lazy var noteView: NSStackView = {
+        self.noteGlyph.image = NSImage(systemSymbolName: "thermometer.medium", accessibilityDescription: "Temperature")?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 10, weight: .semibold))
+        self.noteGlyph.contentTintColor = .secondaryLabelColor
+        self.noteGlyph.imageScaling = .scaleNone
+        self.noteGlyph.translatesAutoresizingMaskIntoConstraints = false
+        self.noteGlyph.widthAnchor.constraint(equalToConstant: 9).isActive = true
+        self.noteGlyph.heightAnchor.constraint(equalToConstant: 15).isActive = true
+        self.note.font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
+        self.note.textColor = .secondaryLabelColor
+        let view = NSStackView(views: [self.noteGlyph, self.note])
+        view.orientation = .horizontal
+        view.alignment = .centerY
+        view.spacing = 2
+        self.note.setContentCompressionResistancePriority(.required, for: .horizontal)
+        self.noteWidth = self.note.widthAnchor.constraint(equalToConstant: 30)
+        self.noteWidth?.isActive = true
+        view.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        view.setContentCompressionResistancePriority(.required, for: .horizontal)
+        view.isHidden = true
+        return view
+    }()
     private let action: (() -> Void)?
     
     public init(symbol: String, color: NSColor, title: String, size: Size, action: (() -> Void)? = nil) {
@@ -271,7 +304,7 @@ public final class BentoTile: BentoBox {
         switch size {
         case .wide:
             top.spacing = 8
-            [BentoIcon(symbol: symbol, color: color), name, NSView(), self.value, chevron].forEach { top.addArrangedSubview($0) }
+            [BentoIcon(symbol: symbol, color: color), name, NSView(), self.noteView, self.value, chevron].forEach { top.addArrangedSubview($0) }
             content.addArrangedSubview(top)
         case .regular:
             top.spacing = 8
@@ -308,9 +341,23 @@ public final class BentoTile: BentoBox {
     }
     
     private func reading() -> NSView {
-        let row = NSStackView(views: [self.value, NSView()])
+        // No spacing: a half tile has just enough room for both readings at their widest.
+        let row = NSStackView(views: [self.value, NSView(), self.noteView])
         row.orientation = .horizontal
+        row.alignment = .lastBaseline
+        row.spacing = 0
         return row
+    }
+    
+    /// Shows the second reading, or hides it when there is none.
+    public func setNote(_ text: String?, color: NSColor = .secondaryLabelColor) {
+        self.noteView.isHidden = text == nil
+        self.note.stringValue = text ?? ""
+        // The label's own measure runs short of the drawn text, which then clips at the tile's edge.
+        let width = ((text ?? "") as NSString).size(withAttributes: [.font: self.note.font as Any]).width
+        self.noteWidth?.constant = ceil(width) + 4
+        self.note.textColor = color
+        self.noteGlyph.contentTintColor = color
     }
     
     public override func mouseDown(with event: NSEvent) {

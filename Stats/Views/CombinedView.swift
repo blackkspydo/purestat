@@ -292,7 +292,7 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
             let view = Popup(summary: self.summaryValues)
             view.openDetails = { [weak self] module in self?.openDetails(module) }
             self.popupView = view
-            let popup = PopupWindow(title: "PureStats", module: .combined, view: view) { _ in }
+            let popup = PopupWindow(title: "purestat.", module: .combined, view: view) { _ in }
             if CombinedLayout.current != .classic {
                 popup.useSystemStyle()
             }
@@ -837,6 +837,7 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
     
     private var summary: [ModuleType: Double] = [:]
     private var bars: [ModuleType: (bar: BentoBar, value: NSTextField)] = [:]
+    private var tiles: [ModuleType: BentoTile] = [:]
     private var rows: [String: CombinedRow] = [:]
     private var rowModules: [ModuleType: String] = [:]
     private var details: [String: NSView] = [:]
@@ -928,6 +929,16 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
     private func refreshValues() {
         self.summary.keys.forEach { self.showSummary($0) }
         self.sections.forEach { self.showSection($0) }
+        self.showTemperatures()
+    }
+    
+    /// Each usage tile carries the temperature that belongs to it.
+    private func showTemperatures() {
+        guard !self.tiles.isEmpty, let source = self.sections.compactMap({ $0 as? CombinedTemperatures_p }).first else { return }
+        let readings = source.moduleTemperatures
+        self.tiles.forEach { type, tile in
+            tile.setNote(readings[type]?.text, color: readings[type]?.color ?? .secondaryLabelColor)
+        }
     }
     
     private func showSection(_ section: CombinedSection_p) {
@@ -938,7 +949,9 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
         self.subviews.forEach({ $0.removeFromSuperview() })
         self.detail.subviews.forEach({ $0.removeFromSuperview() })
         self.sections.forEach { $0.sectionChanged = nil }
+        self.sections.forEach { ($0 as? CombinedTemperatures_p)?.temperaturesChanged = nil }
         self.bars = [:]
+        self.tiles = [:]
         self.rows = [:]
         self.rowModules = [:]
         self.details = [:]
@@ -966,14 +979,22 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
             }
         case .cards:
             self.spacing = 8
+            let usage = enabled.filter({ $0.config.hasSummary })
             self.sections.forEach { section in
+                // With usage tiles on show, the temperatures sit on those and need no tiles of their own.
+                if let temperatures = section as? CombinedTemperatures_p, !usage.isEmpty {
+                    temperatures.temperaturesChanged = { [weak self] in
+                        guard let self, self.window?.isVisible ?? false else { return }
+                        self.showTemperatures()
+                    }
+                    return
+                }
                 self.add(section)
                 // Fans has its own controls; temperature opens the full sensor list.
                 if section.sectionTitle != "Fans" {
                     self.link(section, to: ModuleType.sensors.stringValue)
                 }
             }
-            let usage = enabled.filter({ $0.config.hasSummary })
             if !usage.isEmpty {
                 self.add(self.usageCard(usage))
             }
@@ -1035,6 +1056,11 @@ private class Popup: NSStackView, Popup_p, NSGestureRecognizerDelegate {
                 }
                 row.addArrangedSubview(tile)
                 self.bars[m.moduleType] = (tile.bar, tile.value)
+                self.tiles[m.moduleType] = tile
+            }
+            // Hold the halves equal whatever each tile has to show.
+            if let first = row.arrangedSubviews.first {
+                row.arrangedSubviews.dropFirst().forEach { $0.widthAnchor.constraint(equalTo: first.widthAnchor).isActive = true }
             }
             grid.addArrangedSubview(row)
         }
