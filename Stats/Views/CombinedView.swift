@@ -299,6 +299,14 @@ internal class CombinedView: NSObject, NSGestureRecognizerDelegate {
             let text = entry.text
             let label = CombinedReadoutsWidget.Segment(text: "\(reading.label) ", isLabel: true)
             return ([label, .init(text: text, warning: warning)], [label, .init(text: widest)], "\(localizedString(reading.name)): \(text)")
+        case .batteryTemperature:
+            guard let battery = enabled.first(where: { $0.moduleType == .battery }),
+                  let value = battery.temperature, value.isFinite, value > 0 else { return nil }
+            // A battery is kept below about 45°C, so it warns well before a chip would.
+            let warning: NSColor? = value >= 45 ? .systemRed : value >= 40 ? .systemOrange : nil
+            let text = temperature(value)
+            let label = CombinedReadoutsWidget.Segment(text: "\(reading.label) ", isLabel: true)
+            return ([label, .init(text: text, warning: warning)], [label, .init(text: temperature(99))], "\(localizedString(reading.name)): \(text)")
         case .fan:
             guard self.hasFans, let fans = sections.first(where: { $0.sectionTitle == "Fans" }) else { return nil }
             let value = fans.sectionValue
@@ -592,6 +600,7 @@ private class CombinedSummaryWidget: NSView {
 internal enum CombinedReading: String, CaseIterable {
     case cpuTemperature
     case gpuTemperature
+    case batteryTemperature
     case fan
     case cpu
     case gpu
@@ -624,6 +633,7 @@ internal enum CombinedReading: String, CaseIterable {
         switch self {
         case .cpuTemperature: return "CPU temp"
         case .gpuTemperature: return "GPU temp"
+        case .batteryTemperature: return "Battery temp"
         case .fan: return "Fans"
         case .cpu: return "CPU"
         case .gpu: return "GPU"
@@ -637,6 +647,7 @@ internal enum CombinedReading: String, CaseIterable {
         switch self {
         case .cpuTemperature: return "CPU temperature"
         case .gpuTemperature: return "GPU temperature"
+        case .batteryTemperature: return "Battery temperature"
         case .fan: return "Fan speed"
         case .cpu: return "CPU usage"
         case .gpu: return "GPU usage"
@@ -653,14 +664,14 @@ internal enum CombinedReading: String, CaseIterable {
         case .fan: return "FAN"
         case .ram: return "MEM"
         case .disk: return "SSD"
-        case .battery: return "BAT"
+        case .battery, .batteryTemperature: return "BAT"
         }
     }
     
     /// The widest value it can show, so the item keeps its width as numbers change.
     var template: String {
         switch self {
-        case .cpuTemperature, .gpuTemperature: return "100°"
+        case .cpuTemperature, .gpuTemperature, .batteryTemperature: return "100°"
         case .fan: return "9.9k"
         default: return "100%"
         }
@@ -672,7 +683,7 @@ internal enum CombinedReading: String, CaseIterable {
         case .gpu: return .GPU
         case .ram: return .RAM
         case .disk: return .disk
-        case .battery: return .battery
+        case .battery, .batteryTemperature: return .battery
         default: return nil
         }
     }

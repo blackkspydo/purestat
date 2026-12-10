@@ -116,6 +116,8 @@ open class Module {
     private var popupReclaimed: (() -> Void)? = nil
     
     public var summaryCallback: ((ModuleType, Double?) -> Void)? = nil
+    /// The module's own temperature in °C, for a module that has one, such as the battery.
+    public var temperature: Double? = nil
     
     private var pauseState: Bool {
         get { Store.shared.bool(key: "pause", defaultValue: false) }
@@ -240,6 +242,7 @@ open class Module {
         
         self.returnPopup()
         self.enabled = false
+        self.temperature = nil
         self.summaryCallback(nil)
         if !self.pauseState { // omit saving the disable state when toggle by pause, need for resume state restoration
             Store.shared.set(key: "\(self.config.name)_state", value: false)
